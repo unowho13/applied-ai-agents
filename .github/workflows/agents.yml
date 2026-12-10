@@ -1,0 +1,46 @@
+# AI agents: build each agent's knowledge pack from the site's content, check it fits its budget,
+# and score the agent's test questions. Runs on every PR and push here, and daily against the
+# site repo's main branch, so a new Insight or a price change is checked soon after it is published.
+# Build step 1 scores a fixed set of replies (mock) to prove the pipeline; from build step 3 the
+# same job calls the dev agent in Azure and compares it with prod (that adds an Azure sign-in here).
+name: Agents
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "37 11 * * *"   # daily, after the site's weekly price check and any new Insight
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pack-and-score:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the site content (public repo) for the knowledge pack
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python3 -m unittest discover -s test -p 'test_*.py' -v
+      - name: Build knowledge pack (fails if over budget)
+        run: python3 scripts/build_knowledge.py site-assistant --summary >> "$GITHUB_STEP_SUMMARY"
+      - name: Scorecard (mock replies until the dev agent exists)
+        run: |
+          python3 scripts/scorecard.py site-assistant --backend mock \
+            --answers test/fixtures/agents/mock-answers.json --price-id haiku55 \
+            --label "pipeline check (mock replies)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site-assistant-build
+          path: agents/site-assistant/build/
+          retention-days: 30

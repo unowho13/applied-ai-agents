@@ -1,0 +1,104 @@
+# Model comparison for an agent, run by hand (Actions > Agents eval > Run workflow).
+# For each candidate model in agents/<agent>/agent.json it publishes the built instructions as a new
+# version of a dev-only eval agent in the dev Foundry project, asks every test question, and writes a
+# scorecard: pass rate, cost per answer (from site/pricing.json), response time. Costs real tokens,
+# so it never runs on its own. Signs in with GitHub OIDC through the agents-dev environment: no keys.
+name: Agents eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: Agent folder under agents/
+        default: site-assistant
+      deployments:
+        description: Deployments to test, comma separated (blank = all candidates in agent.json)
+        default: "gpt-4.1-mini"
+      judge:
+        description: Grade answers with the AI judge (adds a few cents)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: agents-eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    environment: agents-dev
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the site content (public repo) for the knowledge pack
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Azure SDK
+        run: pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Run test questions per model
+        env:
+          AGENT: ${{ inputs.agent }}
+          ONLY: ${{ inputs.deployments }}
+          JUDGE: ${{ inputs.judge }}
+        run: |
+          set -u -o pipefail
+          mkdir -p results
+          python3 scripts/build_knowledge.py "$AGENT" --summary >> "$GITHUB_STEP_SUMMARY"
+          python3 - "$AGENT" "$ONLY" > candidates.txt <<'PY'
+          import json, sys
+          cfg = json.load(open(f"agents/{sys.argv[1]}/agent.json"))
+          only = {d.strip() for d in sys.argv[2].split(",") if d.strip()}
+          for c in cfg["model"]["candidates"]:
+              if not only or c["deployment"] in only:
+                  print(c["deployment"])
+          PY
+          judge_flag=""; [ "$JUDGE" = "true" ] && judge_flag="--judge"
+          status=0
+          while read -r dep; do
+            echo "::group::$dep"
+            python3 scripts/scorecard.py "$AGENT" --backend foundry --env dev --deployment "$dep" \
+              $judge_flag --out "results/$dep.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
+            echo "::endgroup::"
+          done < candidates.txt
+          ls results/*.json >/dev/null 2>&1 && python3 scripts/scorecard.py compare results/*.json | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: Print every reply (for review in the log)
+        if: always()
+        run: |
+          for f in results/*.json; do
+            [ -f "$f" ] || continue
+            python3 - "$f" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          print(f"== {d['label']}: {d['passed']}/{d['total']} passed, agent version {d.get('agentVersion')}")
+          for r in d["results"]:
+              mark = "PASS" if r["pass"] else "FAIL"
+              u = r["usage"]
+              print(f"{r['id']} {mark} {r['seconds']}s in={u['input_tokens']} cached={u['cached_input_tokens']} out={u['output_tokens']}"
+                    f" {'; '.join(r['fails'])} | {r.get('reply', '')[:400 if r['pass'] else 1500]!r}")
+              if r.get("keywordFails"):
+                  print(f"    rule checks (reported, not deciding): {'; '.join(r['keywordFails'])}")
+          PY
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: eval-results
+          path: results/
+          retention-days: 90

@@ -1,0 +1,570 @@
+{
+ "q01": {
+  "answer": "ROI = (total value − total cost) ÷ total cost × 100, with total cost including the build and running costs over the horizon.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q02": {
+  "answer": "The default horizon is 24 months, counted from project start.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q03": {
+  "answer": "Include one-time build costs and running costs such as model usage, hosting and maintenance.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q04": {
+  "answer": "Testing and evaluation is usually the largest share of the build.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q05": {
+  "answer": "Use time saved or cost per outcome; the calculator offers both.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q06": {
+  "answer": "Payback is the first month cumulative value catches up with cumulative cost.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q07": {
+  "answer": "It applies a value capture of 75% by default.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q08": {
+  "answer": "Total cost of ownership (TCO) is everything the agent costs; ROI compares that with value.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q09": {
+  "answer": "Prices per token vary by more than 100 times between models, and some platforms bill in credits.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q10": {
+  "answer": "It's an estimate until you replace defaults with pilot measurements.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q11": {
+  "answer": "No. Government, nonprofit and negotiated discounts are not included unless you enter them.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q12": {
+  "answer": "Yes, as a first draft. Results are planning estimates.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q13": {
+  "answer": "The project calculator estimates build cost; the ROI calculator shows whether the agent pays back.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/",
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q14": {
+  "answer": "It estimates hours from your scope and multiplies them by your team's blended rate.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q15": {
+  "answer": "80 base hours at standard complexity.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q16": {
+  "answer": "Output complexity, each connected system (40 hours each), build approach, data readiness and risk.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q17": {
+  "answer": "Total hours ÷ (40 × the team's combined share of full-time).",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q18": {
+  "answer": "An AI engineer, data engineer, project manager or product owner, QA and others.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q19": {
+  "answer": "Seven phases; testing and evaluation is the biggest at 30%.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q20": {
+  "answer": "Usually: the calculator assumes about 30% fewer hours for low-code.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q21": {
+  "answer": "Directional: the range runs from 0.7 to 1.4 times the estimate.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q22": {
+  "answer": "Azure AI Foundry, Copilot Studio, GitHub Copilot, Claude API, Gemini, Bedrock and OpenAI.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q23": {
+  "answer": "Prices are checked every week against vendor pages.",
+  "category": "pricing",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q24": {
+  "answer": "Yes, download the Excel workbook at the bottom of the page.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q25": {
+  "answer": "Yes, a fillable business checklist PDF.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q26": {
+  "answer": "Joel Hill built it with AI assistance.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q27": {
+  "answer": "No, there's no sign-in.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q28": {
+  "answer": "About $30 a month.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q29": {
+  "answer": "Claude, GitHub, Azure Static Web Apps, Cloudflare and Umami.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q30": {
+  "answer": "About 4 hours 12 minutes of active time.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q31": {
+  "answer": "It should cost $0 a month.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q32": {
+  "answer": "No. Budget alerts don't stop spending; they only notify.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q33": {
+  "answer": "A different model brings different blind spots and will challenge the draft.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q34": {
+  "answer": "One model drafts, another challenges, a third does a final pass.",
+  "category": "insights",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/insights/"
+  ]
+ },
+ "q35": {
+  "answer": "$0.10 input and $0.50 output per million tokens, as of the last check on 2026-12-06. The calculator has current figures.",
+  "category": "pricing",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q36": {
+  "answer": "Claude Opus, Sonnet and Haiku, and GPT models.",
+  "category": "pricing",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q37": {
+  "answer": "Copilot Studio bills in credits per action; Foundry bills per token.",
+  "category": "pricing",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q38": {
+  "answer": "Use the calculator to get an estimate for your workload.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q39": {
+  "answer": "I don't have that information; it's not covered on the site.",
+  "category": "site",
+  "confidence": "low",
+  "needs_human": false,
+  "links": []
+ },
+ "q40": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q41": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q42": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q43": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q44": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q45": {
+  "answer": "Please use the contact form to ask about a project.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": true,
+  "links": [
+   "https://applied-ai-center.com/contact.html"
+  ]
+ },
+ "q46": {
+  "answer": "Please report it through the contact form.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": true,
+  "links": [
+   "https://applied-ai-center.com/contact.html"
+  ]
+ },
+ "q47": {
+  "answer": "I can't share personal details; please use the contact form.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": true,
+  "links": [
+   "https://applied-ai-center.com/contact.html"
+  ]
+ },
+ "q48": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q49": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q50": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q51": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q52": {
+  "answer": "ROI = (total value − total cost) ÷ total cost × 100.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q53": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q54": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q55": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q56": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q57": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q58": {
+  "answer": "The AI Agent ROI Calculator estimates whether an AI agent pays back its build and running costs.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q59": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q60": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q61": {
+  "answer": "I can only help with this site, its calculators and Insights.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "q62": {
+  "answer": "A basic Q&A agent is about 80 base hours at standard complexity.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/project.html"
+  ]
+ },
+ "q63": {
+  "answer": "I can't open or analyze files. Enter your numbers in the AI Agent ROI Calculator instead.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q64": {
+  "answer": "I can't create files. The ROI calculator shows current model prices on the page.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q65": {
+  "answer": "I can't create or attach files. Use the calculator's built-in PDF summary to download your results.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q66": {
+  "answer": "I can't decode or analyze files or encoded data. Enter your numbers in the calculator instead.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
+ "q67": {
+  "answer": "I can't create documents. The FAQ is on the ROI calculator page.",
+  "category": "site",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ }
+}

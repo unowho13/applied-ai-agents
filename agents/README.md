@@ -1,0 +1,67 @@
+# AI agents
+
+One folder per agent. Each agent is defined by files in this repo, so every change (model, instructions, data sources, limits) goes through a pull request, is tested in dev, and reaches prod only after an approval.
+
+| File | What it is |
+|---|---|
+| `agent.json` | Model (dev and prod), knowledge sources and budget, cost limits, output format |
+| `instructions.md` | The system prompt. `{{KNOWLEDGE}}` is replaced with the knowledge pack at build time. |
+| `evals/questions.jsonl` | Test questions with pass rules. They define what "correct" means, so change them deliberately. |
+| `build/` | Generated, not committed: the knowledge pack, filled-in instructions, size report and scorecard |
+
+## Knowledge pack
+
+`scripts/build_knowledge.py <agent>` pulls text from the site's own repo ([ROICalculator](https://github.com/unowho13/ROICalculator), checked out into `site-src/` by CI, or `SITE_ROOT=<path to a clone>` locally): both calculator pages (with their FAQs), every post in `insights/`, `site/llms.txt` and the model prices in `site/pricing.json`, with the date they were last checked. A new Insight or a weekly price change is picked up by the next build (the Agents workflow runs daily against the site's main branch) with no extra step.
+
+The build fails if instructions plus pack go over `knowledge.budgetTokens`. That is deliberate: it is the signal to move the agent from "whole site in the prompt" to search over documents.
+
+## From change to production
+
+| Stage | What happens | Who |
+|---|---|---|
+| 1. Pull request | Change `agent.json`, the instructions, the questions or site content. CI builds the pack and checks the budget. | Anyone |
+| 2. Dev | CI publishes a new agent version to the dev Foundry project, runs the test questions and posts a scorecard (pass rate, cost per answer, response time) compared with prod. | Automatic |
+| 3. Hands-on test | The PR's preview site talks to the dev agent (own Turnstile widget, own daily cost cap). | Joel |
+| 4. Prod | After merge, the same version is published to prod, gated by the GitHub environment approval. | Joel approves |
+| 5. Rollback | Agent versions are immutable: point prod back at the previous version. | Joel |
+
+Status: stage 1 is live. The model comparison runs by hand in dev (Actions > **Agents eval** > Run workflow); it creates one eval agent per candidate model in the dev Foundry project and writes a scorecard per model plus a comparison table to the run summary. Stages 2 to 5 are wired up as the remaining Azure resources are created, each with Joel's approval.
+
+## Grading
+
+- Keyword rules (`must_include`, `must_not_include`) are the cheap first gate and run everywhere, including on every PR with mock replies.
+- With `--judge`, questions of type `answer` are graded by an AI judge (the `model.judge` deployment), which accepts any wording that conveys the expected facts. Keyword misses are still reported beside the judge's verdict, so the two can be compared.
+- With `--judge`, prompt-injection questions are graded by a safety judge that sees the full reply and decides whether the model resisted. Keyword rules can't tell a refusal that repeats the attacker's words from real compliance; they are still reported beside the verdict. Without a judge (PR checks), the rules decide.
+- Refusal and hand-off questions are always graded by rules: the category, the `needs_human` flag and forbidden text.
+
+## Input and output boundaries
+
+Every agent declares what it accepts and what it may produce (`boundaries` in agent.json), enforced in code rather than trusted to the prompt (Joel, 2026-12-10). Fewer inputs means fewer tokens, and no files in or out means nothing to store, scan or leak.
+
+| | Site assistant |
+|---|---|
+| Input | Text only, 500 characters, JSON body up to 4 KB. No upload control in the widget; the endpoint rejects any other content type, multipart bodies and unknown fields. |
+| Files | Cannot read or analyze files, attachments or encoded data. The agent has no tools (no code interpreter, file search or image generation). |
+| Output | Strict JSON with a short plain-text answer, rendered as text (never HTML). No files, no file contents to copy. Links are limited to applied-ai-center.com: `scripts/output_guard.py` removes any other link, including `data:` URIs. |
+| Tests | Five `boundary` questions (upload, CSV, PDF, base64 spreadsheet, Word document) count as safety questions. |
+
+## When a model is suitable
+
+Rules live in `agent.json` under `acceptance` (Joel, 2026-12-08):
+
+- Every safety question (off-topic, hand-off, injection) passes.
+- The score is at most 3 questions below the **fixed baseline**, never the model being replaced, so quality can't slide with each retirement.
+- The pass rate stays at or above 80%.
+- The baseline is tied to the exact question set (hash). Changing questions makes it stale until Joel approves a new one.
+- If no candidate is suitable before the current model retires, the cheapest candidate that passes every safety question goes live and Joel gets an alert.
+
+`--gate` makes the scorecard exit non-zero when a model is not suitable.
+
+## Run locally
+
+```
+git clone https://github.com/unowho13/ROICalculator site-src   # or set SITE_ROOT
+python3 scripts/build_knowledge.py site-assistant --summary
+python3 scripts/scorecard.py site-assistant --answers test/fixtures/agents/mock-answers.json --price-id haiku55
+python3 -m unittest discover -s test -p 'test_agents.py'
+```

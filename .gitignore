@@ -1,0 +1,3 @@
+agents/*/build/
+site-src/
+__pycache__/
