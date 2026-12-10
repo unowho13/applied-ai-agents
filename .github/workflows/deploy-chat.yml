@@ -1,0 +1,128 @@
+# Deploy an agent to dev: publish a new agent version in Foundry, then deploy the chat endpoint
+# (Azure Functions, Flex Consumption) with its settings. Every deploy is also a "check-in" that resets the
+# 90-day dead-man switch. Signs in with GitHub OIDC through the agents-dev environment: no keys.
+name: Deploy chat (dev)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agents/**"
+      - "endpoints/chat/**"
+      - "scripts/**"
+      - ".github/workflows/deploy-chat.yml"
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: Agent folder under agents/
+        default: site-assistant
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-chat-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: agents-dev
+    env:
+      AGENT: ${{ inputs.agent || 'site-assistant' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the site content (public repo) for the knowledge pack
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python3 -m unittest discover -s test -p 'test_*.py'
+      - name: Read settings from agent.json
+        id: cfg
+        run: |
+          python3 - "$AGENT" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          a = json.load(open(f"agents/{sys.argv[1]}/agent.json"))
+          lim = json.load(open("agents/limits.json"))
+          dev = a["environments"]["dev"]
+          if not dev.get("functionApp"):
+              print("skip=true"); raise SystemExit
+          cand = next(c for c in a["model"]["candidates"] if c["deployment"] == a["model"]["dev"])
+          p = cand["prices"]
+          print("skip=false")
+          print(f"name={a['name']}")
+          print(f"app={dev['functionApp']}")
+          print(f"rg={dev['resourceGroup']}")
+          print(f"endpoint={dev['projectEndpoint']}")
+          print(f"table=https://{dev['storageAccount']}.table.core.windows.net")
+          print(f"kv={dev['keyVault']}")
+          print(f"origins={','.join(dev['allowedOrigins'])}")
+          print(f"daily={a['limits']['dev']['dailyUsd']}")
+          print(f"monthly={lim['monthlyUsdAllAgents']['dev']}")
+          print(f"deadman={lim['deadManDays']}")
+          print(f"pin={p['pin']}"); print(f"pout={p['pout']}"); print(f"cache={p.get('cacheFactor', 1)}")
+          print(f"perchat={a['limits']['questionsPerChat']}"); print(f"perip={a['limits']['questionsPerIpPerDay']}")
+          print(f"maxchars={a['boundaries']['input']['maxQuestionChars']}"); print(f"maxbytes={a['boundaries']['input']['maxBodyBytes']}")
+          print(f"maxout={a['maxOutputTokens']}")
+          print(f"hosts={','.join(a['boundaries']['output']['allowedLinkHosts'])}")
+          PY
+      - name: Not set up yet
+        if: steps.cfg.outputs.skip == 'true'
+        run: echo "agent.json has no dev functionApp yet; nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign in to Azure (OIDC, no secret)
+        if: steps.cfg.outputs.skip == 'false'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Publish agent version in Foundry
+        if: steps.cfg.outputs.skip == 'false'
+        run: |
+          pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
+          python3 scripts/publish_agent.py "$AGENT" --env dev | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Package the endpoint
+        if: steps.cfg.outputs.skip == 'false'
+        run: |
+          mkdir -p dist
+          cp endpoints/chat/function_app.py endpoints/chat/chat_core.py endpoints/chat/host.json endpoints/chat/requirements.txt dist/
+          cp scripts/output_guard.py dist/
+          cp "agents/$AGENT/instructions.md" dist/instructions.md
+      - name: Deploy to Azure Functions
+        if: steps.cfg.outputs.skip == 'false'
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ steps.cfg.outputs.app }}
+          package: dist
+          sku: flexconsumption
+          remote-build: true
+      - name: App settings, CORS and check-in
+        if: steps.cfg.outputs.skip == 'false'
+        env:
+          C: ${{ toJSON(steps.cfg.outputs) }}
+        run: |
+          o() { echo "$C" | python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
+          az functionapp config appsettings set -g "$(o rg)" -n "$(o app)" --output none --settings \
+            AGENT_NAME="$(o name)" AGENTS_ENV=dev PROJECT_ENDPOINT="$(o endpoint)" TABLE_ENDPOINT="$(o table)" \
+            ALLOWED_ORIGINS="$(o origins)" DAILY_CAP_USD="$(o daily)" MONTHLY_CAP_USD="$(o monthly)" \
+            DEAD_MAN_DAYS="$(o deadman)" LAST_CHECKIN="$(date -u +%F)" \
+            PRICE_IN="$(o pin)" PRICE_OUT="$(o pout)" PRICE_CACHE_FACTOR="$(o cache)" \
+            QUESTIONS_PER_CHAT="$(o perchat)" QUESTIONS_PER_IP_PER_DAY="$(o perip)" \
+            MAX_QUESTION_CHARS="$(o maxchars)" MAX_BODY_BYTES="$(o maxbytes)" MAX_OUTPUT_TOKENS="$(o maxout)" \
+            ALLOWED_LINK_HOSTS="$(o hosts)" \
+            TURNSTILE_SECRET="@Microsoft.KeyVault(SecretUri=https://$(o kv).vault.azure.net/secrets/turnstile-secret/)"
+          # The Functions host answers CORS preflight itself, so the site origins must be in the platform list.
+          IFS=',' read -ra ORIGINS <<< "$(o origins)"
+          for origin in "${ORIGINS[@]}"; do
+            # The platform list takes a whole-label wildcard only (https://*.domain); the code keeps the narrower check.
+            case "$origin" in *\**) origin="https://*.${origin#*.}";; esac
+            az functionapp cors add -g "$(o rg)" -n "$(o app)" --allowed-origins "$origin" --output none || true
+          done
+          echo "Deployed. Dead-man switch checked in: $(date -u +%F)." >> "$GITHUB_STEP_SUMMARY"

@@ -5,7 +5,16 @@
   "environments": {
     "dev": {
       "projectEndpoint": "https://foundry-agents-dev-1187.services.ai.azure.com/api/projects/proj-agents-dev",
-      "githubEnvironment": "agents-dev"
+      "githubEnvironment": "agents-dev",
+      "functionApp": null,
+      "storageAccount": null,
+      "keyVault": null,
+      "allowedOrigins": [
+        "https://proud-sand-0d8d5250f-*.eastus2.5.azurestaticapps.net",
+        "http://localhost:8000"
+      ],
+      "_resources": "Filled in after Joel creates them (build step 4).",
+      "resourceGroup": "rg-agents-dev"
     },
     "prod": {
       "projectEndpoint": null,
@@ -14,7 +23,7 @@
     }
   },
   "model": {
-    "dev": null,
+    "dev": "gpt-4.1-mini",
     "prod": null,
     "candidates": [
       {
