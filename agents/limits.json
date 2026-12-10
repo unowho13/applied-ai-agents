@@ -1,0 +1,6 @@
+{
+  "_note": "Hard stops shared by every agent (Joel, 2026-12-10). Enforced in the chat endpoint's code, not by Azure alerts, so a forgotten agent can't run up a bill.",
+  "monthlyUsdAllAgents": {"dev": 5, "prod": 10},
+  "deadManDays": 90,
+  "_deadMan": "If Joel hasn't checked in for deadManDays, every agent stops answering until he does. A check-in is any deploy, or the hand-run 'Check in' workflow; each sets LAST_CHECKIN on the endpoint."
+}

@@ -1,0 +1,141 @@
+"""Azure Functions entry point for the agents chat endpoint (Python, Flex Consumption).
+
+All decisions live in chat_core.py (unit tested). This file only wires in Azure:
+Table storage counters, Cloudflare Turnstile, the Foundry agent and the output guard.
+Signs in with the Function app's managed identity: no keys or connection strings.
+Logs status codes, cost and timing only, never what a visitor typed.
+"""
+import json
+import logging
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+import azure.functions as func
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts"))  # local runs; the deploy copies output_guard.py in
+import chat_core  # noqa: E402
+import output_guard  # noqa: E402
+
+app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
+_cache = {}
+
+
+def _credential():
+    if "cred" not in _cache:
+        from azure.identity import DefaultAzureCredential
+        _cache["cred"] = DefaultAzureCredential()
+    return _cache["cred"]
+
+
+class TableStore:
+    """Counters in Azure Table storage with optimistic concurrency (ETag), so parallel requests can't
+    both slip under a cap. Tables 'spend' and 'limits' are created on first use."""
+    def __init__(self, endpoint):
+        from azure.data.tables import TableServiceClient
+        self.svc = TableServiceClient(endpoint=endpoint, credential=_credential())
+        self.tables = {}
+
+    def _t(self, name):
+        if name not in self.tables:
+            self.tables[name] = self.svc.create_table_if_not_exists(name)
+        return self.tables[name]
+
+    def get(self, table, pk, rk):
+        from azure.core.exceptions import ResourceNotFoundError
+        try:
+            return float(self._t(table).get_entity(pk, rk)["value"])
+        except ResourceNotFoundError:
+            return 0.0
+
+    def add(self, table, pk, rk, amount):
+        from azure.core import MatchConditions
+        from azure.core.exceptions import ResourceExistsError, ResourceModifiedError, ResourceNotFoundError
+        from azure.data.tables import UpdateMode
+        t = self._t(table)
+        for _ in range(8):
+            try:
+                e = t.get_entity(pk, rk)
+            except ResourceNotFoundError:
+                try:
+                    t.create_entity({"PartitionKey": pk, "RowKey": rk, "value": float(amount)})
+                    return float(amount)
+                except ResourceExistsError:
+                    continue
+            new = float(e["value"]) + amount
+            e["value"] = new
+            try:
+                t.update_entity(e, mode=UpdateMode.REPLACE, etag=e.metadata["etag"],
+                                match_condition=MatchConditions.IfNotModified)
+                return new
+            except ResourceModifiedError:
+                continue
+        raise RuntimeError("counter busy")
+
+
+def turnstile(token, ip):
+    data = urllib.parse.urlencode({"secret": os.environ["TURNSTILE_SECRET"], "response": token,
+                                   "remoteip": ip or ""}).encode()
+    try:
+        with urllib.request.urlopen("https://challenges.cloudflare.com/turnstile/v0/siteverify", data, timeout=5) as r:
+            return bool(json.loads(r.read()).get("success"))
+    except Exception:
+        return False  # fail closed
+
+
+def agent(question):
+    if "client" not in _cache:
+        from azure.ai.projects import AIProjectClient
+        project = AIProjectClient(endpoint=os.environ["PROJECT_ENDPOINT"], credential=_credential())
+        _cache["client"] = project.get_openai_client(agent_name=os.environ["AGENT_NAME"]).with_options(max_retries=2)
+    try:
+        r = _cache["client"].responses.create(input=question, max_output_tokens=int(os.environ.get("MAX_OUTPUT_TOKENS", "400")))
+    except Exception as e:
+        if getattr(e, "status_code", None) == 400 and any(w in str(e).lower() for w in ("content_filter", "content management", "jailbreak", "filtered")):
+            raise chat_core.GuardrailBlock() from None
+        raise
+    u = r.usage
+    cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
+    return r.output_text or "", {"input_tokens": u.input_tokens, "cached_input_tokens": cached,
+                                 "output_tokens": u.output_tokens}
+
+
+def _guard():
+    if "guard" not in _cache:
+        tpl = open(os.path.join(HERE, "instructions.md"), encoding="utf-8").read()
+        hosts = [h.strip() for h in os.environ.get("ALLOWED_LINK_HOSTS", "applied-ai-center.com").split(",")]
+        _cache["guard"] = output_guard.OutputGuard(tpl, link_hosts=hosts)
+    return _cache["guard"].apply
+
+
+def _client_ip(req):
+    fwd = req.headers.get("x-forwarded-for", "") or req.headers.get("x-client-ip", "")
+    ip = fwd.split(",")[0].strip()
+    return ip.rsplit(":", 1)[0] if ip.count(":") == 1 else ip  # drop the port from IPv4:port, keep IPv6
+
+
+@app.route(route="chat", methods=["POST"])
+def chat(req: func.HttpRequest) -> func.HttpResponse:
+    t0 = time.perf_counter()
+    if "store" not in _cache:
+        _cache["store"] = TableStore(os.environ["TABLE_ENDPOINT"])
+    cfg = chat_core.Config(os.environ)
+    status, reply = chat_core.handle(
+        cfg, {"content_type": req.headers.get("content-type"), "body": req.get_body() or b"",
+              "origin": req.headers.get("origin"), "ip": _client_ip(req)},
+        _cache["store"], turnstile, agent, _guard())
+    code = reply.pop("_code", "")
+    blocked = reply.pop("_blocked", False)
+    logging.info("chat status=%s code=%s outputGuard=%s ms=%d", status, code, blocked,
+                 (time.perf_counter() - t0) * 1000)
+    return func.HttpResponse(json.dumps(reply), status_code=status, mimetype="application/json",
+                             headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@app.route(route="health", methods=["GET"])
+def health(req: func.HttpRequest) -> func.HttpResponse:
+    return func.HttpResponse("ok", status_code=200)
