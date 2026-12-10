@@ -190,7 +190,7 @@
   ]
  },
  "q22": {
-  "answer": "Azure AI Foundry, Copilot Studio, GitHub Copilot, Claude API, Gemini, Bedrock and OpenAI.",
+  "answer": "Microsoft Foundry, Copilot Studio, GitHub Copilot, Claude API, Gemini, Bedrock and OpenAI.",
   "category": "calculator",
   "confidence": "high",
   "needs_human": false,
