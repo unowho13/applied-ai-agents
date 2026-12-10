@@ -51,8 +51,8 @@
   },
   "maxOutputTokens": 400,
   "knowledge": {
-    "budgetTokens": 40000,
-    "_note": "The build fails past budgetTokens. Hitting it is the signal to move from 'whole site in the prompt' to search over documents (agent #4).",
+    "budgetTokens": 80000,
+    "_note": "The build fails past budgetTokens (raised 40K -> 80K by Joel, 2026-12-10: core ~13K + ~3.5K per Insight). Cost and speed track the actual pack size, not this ceiling: every 10K tokens adds ~$0.001 per answer and, at 100K TPM, cuts throughput (cached tokens still count). Retrieval (search over documents) is the planned fix before this is reached.",
     "quotePrices": true,
     "sources": [
       {
