@@ -1,0 +1,89 @@
+# Infrastructure as code for the agents environments (infra/main.bicep).
+# - Pull requests: compile the Bicep and both parameter files (no Azure sign-in).
+# - Manual run: what-if (shows every change, creates nothing), or apply.
+#   Runs in the GitHub environment agents-<env>-infra, which has its own Azure identity
+#   (Contributor + limited role granting on one resource group) and a required reviewer.
+name: Infra (Bicep)
+
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev, prod]
+        default: dev
+      mode:
+        description: what-if only shows changes; apply makes them
+        type: choice
+        options: [what-if, apply]
+        default: what-if
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compile Bicep and parameter files
+        run: |
+          az bicep install
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build-params --file infra/dev.bicepparam --stdout > /dev/null
+          az bicep build-params --file infra/prod.bicepparam --stdout > /dev/null
+          echo "Bicep compiles." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: agents-${{ inputs.env }}-infra
+    permissions:
+      contents: read
+      id-token: write
+      actions: write
+    concurrency:
+      group: infra-${{ inputs.env }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: What-if / apply
+        env:
+          ENV: ${{ inputs.env }}
+          MODE: ${{ inputs.mode }}
+          RG: rg-agents-${{ inputs.env }}
+          ADMIN: ${{ vars.ADMIN_OBJECT_ID }}
+          DEPLOYER: ${{ vars.DEPLOY_PRINCIPAL_ID }}
+          EMAILS: ${{ secrets.BUDGET_EMAILS }}
+        run: |
+          set -euo pipefail
+          ROLE=$(az role definition list --name "Foundry User" --query "[0].name" -o tsv)
+          [ -n "$ROLE" ] || { echo "Role 'Foundry User' not found"; exit 1; }
+          EMAILS_JSON=$(python3 -c "import json,os; print(json.dumps([e.strip() for e in os.environ['EMAILS'].split(',') if e.strip()]))")
+          ARGS=(--resource-group "$RG" --parameters "infra/$ENV.bicepparam"
+                --parameters adminObjectId="$ADMIN" deployPrincipalId="$DEPLOYER" foundryUserRoleId="$ROLE"
+                --parameters budgetEmails="$EMAILS_JSON")
+          if [ "$MODE" = "apply" ]; then
+            az deployment group create --name "infra-$ENV-${GITHUB_RUN_ID}" "${ARGS[@]}" \
+              --query properties.outputs -o json | tee outputs.json
+            echo "Applied. Outputs:" >> "$GITHUB_STEP_SUMMARY"
+            sed 's/^/    /' outputs.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            az deployment group what-if "${ARGS[@]}" --result-format FullResourcePayloads --no-pretty-print > whatif.json
+            az deployment group what-if "${ARGS[@]}" --result-format ResourceIdOnly | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Re-apply the app's own settings (a Bicep deploy replaces the settings list)
+        if: inputs.mode == 'apply' && inputs.env == 'dev'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-chat.yml --ref "$GITHUB_REF_NAME"
