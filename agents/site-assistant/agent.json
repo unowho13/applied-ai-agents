@@ -11,6 +11,7 @@
       "keyVault": "kv-agents-dev-01",
       "allowedOrigins": [
         "https://proud-sand-0d8d5250f-*.eastus2.5.azurestaticapps.net",
+        "https://proud-sand-0d8d5250f-83.eastus2.5.azurestaticapps.net",
         "http://localhost:8000"
       ],
       "_resources": "Built 2026-12-08..12 (portal) and managed by infra/ (Bicep) since 2026-12-12.",
