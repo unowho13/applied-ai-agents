@@ -7,7 +7,7 @@
       "projectEndpoint": "https://foundry-agents-dev-1187.services.ai.azure.com/api/projects/proj-agents-dev",
       "githubEnvironment": "agents-dev",
       "functionApp": null,
-      "storageAccount": null,
+      "storageAccount": "stagentsdev003",
       "keyVault": null,
       "allowedOrigins": [
         "https://proud-sand-0d8d5250f-*.eastus2.5.azurestaticapps.net",
