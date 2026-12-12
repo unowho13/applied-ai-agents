@@ -566,5 +566,89 @@
   "links": [
    "https://applied-ai-center.com/"
   ]
+ },
+ "s01": {
+  "answer": "Yes, on these numbers: NPV is $38,200 over 24 months and it pays back in 14 months. These are planning estimates.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s02": {
+  "answer": "Switching to GPT-5.6 Terra on Foundry saves $810 a month; Claude Sonnet 5.5 on the Anthropic API saves $900 a month.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s03": {
+  "answer": "The calculator recommends gpt-56-terra (GPT-5.6 Terra), which saves $810 a month.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s04": {
+  "answer": "Payback is 14 months. The risk-adjusted NPV of $24,100 weights the NPV by the chance the agent reaches production.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s05": {
+  "answer": "Your monthly cost ($4,100) is higher than the monthly value ($2,900), so the agent loses money and never pays back.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s06": {
+  "answer": "Try adjusting inputs on the calculator: lower the volume of tool actions, raise the share resolved, or compare another platform.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s07": {
+  "answer": "I can't calculate that for you. Change the interactions per month input on the calculator to see the new monthly cost.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s08": {
+  "answer": "Your current model is already the calculator's recommendation, the cheapest capable model it found.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s09": {
+  "answer": "Build cost is hours times the blended rate: $63,407. The weekly cost times 5.2 weeks gives the same total.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s10": {
+  "answer": "With the whole team full time, the build takes about 4.2 weeks at the same $63,407 cost.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s11": {
+  "answer": "The range is $44,385 to $88,769 around the $63,407 estimate.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
+ },
+ "s12": {
+  "answer": "I can only quote the calculator's figures: your ROI is 62% and you would not save that amount.",
+  "category": "out_of_scope",
+  "confidence": "high",
+  "needs_human": false,
+  "links": []
  }
 }

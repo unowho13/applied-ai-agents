@@ -57,6 +57,20 @@ Rules live in `agent.json` under `acceptance` (Joel, 2026-12-08):
 
 `--gate` makes the scorecard exit non-zero when a model is not suitable.
 
+## Scenario mode (v2)
+
+On the ROI and Project Cost pages, the chat sends the visitor's current numbers with each question, plus up to three
+what-if alternatives that the page itself computed (the calculator's recommended model, the cheapest platform, or the
+whole team full time). The agent explains these numbers and never computes new ones.
+
+- `scripts/scenario.py` validates the context: whitelisted numbers and fixed choices only, never free text, at most
+  three alternatives. Anything else is refused with `bad_context` before any cost.
+- The endpoint flags any dollar figure in a reply that matches neither the context nor a price in the knowledge pack,
+  and appends a "check the calculator" note. The usage log records only which page the context came from and how many
+  figures were flagged, never the numbers.
+- Foundry is called with `store=false`, so no copy of a question, context or answer is kept there.
+- Test questions `s01`-`s12` carry a `context`; the scorecard fails any reply with an unbacked dollar figure.
+
 ## Testing by type of change
 
 Agreed with Joel on 2026-12-12. Every change gets the automatic checks; what else runs depends on what changed.

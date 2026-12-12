@@ -29,9 +29,10 @@ param createFoundry = false
 param foundryAccountName = 'foundry-agents-dev-1187'
 param foundryProjectName = 'proj-agents-dev'
 
+// Dev: the platform answers any CORS preflight and the endpoint code checks the origin (exact site, every
+// PR preview site, localhost). The platform's own wildcards did not match preview sites. Prod lists exact origins.
 param corsOrigins = [
-  'https://*.eastus2.5.azurestaticapps.net'
-  'http://localhost:8000'
+  '*'
 ]
 
 param budgetStartDate = '2026-12-01'

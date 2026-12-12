@@ -100,8 +100,10 @@ jobs:
         run: |
           mkdir -p dist
           cp endpoints/chat/function_app.py endpoints/chat/chat_core.py endpoints/chat/host.json endpoints/chat/requirements.txt dist/
-          cp scripts/output_guard.py dist/
+          cp scripts/output_guard.py scripts/scenario.py dist/
           cp "agents/$AGENT/instructions.md" dist/instructions.md
+          # The built instructions (with the knowledge pack): scenario answers may quote the model prices in it.
+          cp "agents/$AGENT/build/instructions.md" dist/knowledge.md
       - name: Deploy to Azure Functions
         if: steps.cfg.outputs.skip == 'false'
         uses: Azure/functions-action@v1
@@ -126,10 +128,19 @@ jobs:
             ALLOWED_LINK_HOSTS="$(o hosts)" \
             TURNSTILE_SECRET="@Microsoft.KeyVault(SecretUri=https://$(o kv).vault.azure.net/secrets/turnstile-secret/)"
           # The Functions host answers CORS preflight itself, so the site origins must be in the platform list.
+          # Its wildcards did not match preview sites (2026-12-12), so an environment with a wildcard origin
+          # (dev: every PR preview site) lets the platform answer any preflight ("*") and the code does the real
+          # check: a request from any other origin is refused with 403 before Turnstile or the model is reached.
+          # Prod lists exact origins only.
           IFS=',' read -ra ORIGINS <<< "$(o origins)"
-          for origin in "${ORIGINS[@]}"; do
-            # The platform list takes a whole-label wildcard only (https://*.domain); the code keeps the narrower check.
-            case "$origin" in *\**) origin="https://*.${origin#*.}";; esac
-            az functionapp cors add -g "$(o rg)" -n "$(o app)" --allowed-origins "$origin" --output none || true
-          done
+          if [[ "$(o origins)" == *"*"* ]]; then
+            for e in $(az functionapp cors show -g "$(o rg)" -n "$(o app)" --query "allowedOrigins[?@ != '*']" -o tsv); do
+              az functionapp cors remove -g "$(o rg)" -n "$(o app)" --allowed-origins "$e" --output none || true
+            done
+            az functionapp cors add -g "$(o rg)" -n "$(o app)" --allowed-origins "*" --output none
+          else
+            for origin in "${ORIGINS[@]}"; do
+              az functionapp cors add -g "$(o rg)" -n "$(o app)" --allowed-origins "$origin" --output none || true
+            done
+          fi
           echo "Deployed. Dead-man switch checked in: $(date -u +%F)." >> "$GITHUB_STEP_SUMMARY"

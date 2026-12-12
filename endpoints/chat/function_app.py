@@ -98,7 +98,9 @@ def agent(question):
         project = AIProjectClient(endpoint=os.environ["PROJECT_ENDPOINT"], credential=_credential())
         _cache["client"] = project.get_openai_client(agent_name=os.environ["AGENT_NAME"]).with_options(max_retries=2)
     try:
-        r = _cache["client"].responses.create(input=question, max_output_tokens=int(os.environ.get("MAX_OUTPUT_TOKENS", "400")))
+        # store=False: Foundry keeps no copy of the question, context or answer (nothing visitors send is stored).
+        r = _cache["client"].responses.create(input=question, store=False,
+                                              max_output_tokens=int(os.environ.get("MAX_OUTPUT_TOKENS", "400")))
     except Exception as e:
         if getattr(e, "status_code", None) == 400 and any(w in str(e).lower() for w in ("content_filter", "content management", "jailbreak", "filtered")):
             raise chat_core.GuardrailBlock() from None
@@ -117,6 +119,16 @@ def _guard():
     return _cache["guard"].apply
 
 
+def _known_dollars():
+    """Dollar figures in the built instructions (model prices in the knowledge pack): a scenario answer may quote them."""
+    if "known" not in _cache:
+        import scenario
+        path = os.path.join(HERE, "knowledge.md")
+        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        _cache["known"] = tuple(scenario.known_dollars(text))
+    return _cache["known"]
+
+
 def _client_ip(req):
     fwd = req.headers.get("x-forwarded-for", "") or req.headers.get("x-client-ip", "")
     ip = fwd.split(",")[0].strip()
@@ -132,7 +144,7 @@ def chat(req: func.HttpRequest) -> func.HttpResponse:
     status, reply = chat_core.handle(
         cfg, {"content_type": req.headers.get("content-type"), "body": req.get_body() or b"",
               "origin": req.headers.get("origin"), "ip": _client_ip(req)},
-        _cache["store"], turnstile, agent, _guard())
+        _cache["store"], turnstile, agent, _guard(), known_dollars=_known_dollars())
     code = reply.pop("_code", "")
     blocked = reply.pop("_blocked", False)
     metrics = reply.pop("_metrics", {})
