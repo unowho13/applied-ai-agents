@@ -1,8 +1,14 @@
-# Model comparison for an agent, run by hand (Actions > Agents eval > Run workflow).
+# Model comparison for an agent. Run by hand (Actions > Agents eval > Run workflow), and automatically
+# (Joel, 2026-12-12; see "Testing by type of change" in agents/README.md):
+#   - on a push to main that changes an agent's instructions, config, test questions or the knowledge/guard
+#     scripts, and
+#   - daily, only if the site's content (Insights, calculator pages, llms.txt, prices) changed in the last
+#     25 hours, because that changes what the agent knows.
+# Automatic runs test the current dev model with the judge and fail if a safety question fails or the pass
+# rate drops below the floor (about $0.16 a run).
 # For each candidate model in agents/<agent>/agent.json it publishes the built instructions as a new
 # version of a dev-only eval agent in the dev Foundry project, asks every test question, and writes a
-# scorecard: pass rate, cost per answer (from site/pricing.json), response time. Costs real tokens,
-# so it never runs on its own. Signs in with GitHub OIDC through the agents-dev environment: no keys.
+# scorecard: pass rate, cost per answer (from site/pricing.json), response time. Signs in with GitHub OIDC through the agents-dev environment: no keys.
 name: Agents eval
 
 on:
@@ -18,6 +24,17 @@ on:
         description: Grade answers with the AI judge (adds a few cents)
         type: boolean
         default: true
+  push:
+    branches: [main]
+    paths:
+      - "agents/*/instructions.md"
+      - "agents/*/agent.json"
+      - "agents/*/evals/**"
+      - "scripts/build_knowledge.py"
+      - "scripts/output_guard.py"
+      - "scripts/scorecard.py"
+  schedule:
+    - cron: "7 12 * * *"   # daily; runs only if the site's content changed (see the first step)
 
 permissions:
   contents: read
@@ -40,22 +57,41 @@ jobs:
           repository: unowho13/ROICalculator
           path: site-src
           persist-credentials: false
+          fetch-depth: 100
+      - name: Did the site content change? (daily run only)
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=$(git -C site-src log --since="25 hours ago" --name-only --format= -- \
+            insights site/index.html site/project.html site/llms.txt site/pricing.json | sort -u)
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            { echo "Site content changed in the last 25 hours:"; echo '```'; echo "$changed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No site content changes in the last 25 hours: nothing to test." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/setup-python@v6
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
       - name: Install Azure SDK
+        if: steps.gate.outputs.run == 'true'
         run: pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
       - name: Sign in to Azure (OIDC, no secret)
+        if: steps.gate.outputs.run == 'true'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Run test questions per model
+        if: steps.gate.outputs.run == 'true'
         env:
-          AGENT: ${{ inputs.agent }}
+          AGENT: ${{ inputs.agent || 'site-assistant' }}
           ONLY: ${{ inputs.deployments }}
-          JUDGE: ${{ inputs.judge }}
+          JUDGE: ${{ github.event_name != 'workflow_dispatch' || inputs.judge }}
+          AUTO: ${{ github.event_name != 'workflow_dispatch' }}
         run: |
           set -u -o pipefail
           mkdir -p results
@@ -63,17 +99,18 @@ jobs:
           python3 - "$AGENT" "$ONLY" > candidates.txt <<'PY'
           import json, sys
           cfg = json.load(open(f"agents/{sys.argv[1]}/agent.json"))
-          only = {d.strip() for d in sys.argv[2].split(",") if d.strip()}
+          only = {d.strip() for d in sys.argv[2].split(",") if d.strip()} or {cfg["model"]["dev"]}
           for c in cfg["model"]["candidates"]:
               if not only or c["deployment"] in only:
                   print(c["deployment"])
           PY
           judge_flag=""; [ "$JUDGE" = "true" ] && judge_flag="--judge"
+          gate_flag=""; [ "$AUTO" = "true" ] && gate_flag="--regression"
           status=0
           while read -r dep; do
             echo "::group::$dep"
             python3 scripts/scorecard.py "$AGENT" --backend foundry --env dev --deployment "$dep" \
-              $judge_flag --out "results/$dep.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
+              $judge_flag $gate_flag --out "results/$dep.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=1
             echo "::endgroup::"
           done < candidates.txt
           ls results/*.json >/dev/null 2>&1 && python3 scripts/scorecard.py compare results/*.json | tee -a "$GITHUB_STEP_SUMMARY"

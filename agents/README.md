@@ -57,6 +57,28 @@ Rules live in `agent.json` under `acceptance` (Joel, 2026-12-08):
 
 `--gate` makes the scorecard exit non-zero when a model is not suitable.
 
+## Testing by type of change
+
+Agreed with Joel on 2026-12-12. Every change gets the automatic checks; what else runs depends on what changed.
+
+| Change | Example | Tests |
+|---|---|---|
+| Widget text or style (site repo) | Chat header wording | Site build, preview site, syntax check, fit check at phone and desktop widths |
+| Site content the agent reads | New Insight, calculator page or FAQ text, `llms.txt`, prices | All of the above, plus the test questions against the dev agent (`agents-eval.yml` runs daily when this content changed in the last 25 hours) |
+| Agent behavior | `instructions.md`, `agent.json`, test questions, knowledge or guard scripts | Unit tests, plus the test questions against the dev agent (`agents-eval.yml` runs on the push to main), plus a security review before prod |
+| Endpoint code | `endpoints/chat/` | Unit tests, CodeQL, a dev deploy and a manual question on the preview site, plus a security review before prod |
+| Azure, permissions, CORS or sign-in | `infra/`, workflows, allowed origins | Bicep build, a full what-if read before every apply, a security review and a manual test |
+
+Automatic eval runs test the current dev model with the judge (about $0.16 a run) and fail if any safety question fails or the pass rate drops below the floor. They don't need a baseline; choosing a new model still does.
+
+**When to add test questions**
+
+- Every wrong answer found in real use becomes a question, so the fix stays fixed.
+- Every new page, Insight or data source gets one or two questions about it.
+- Every new attack pattern, or any change to what the agent accepts or produces, gets a safety question.
+
+Question text is not logged on purpose, so visitor misses reach us only when someone reports them.
+
 ## Run locally
 
 ```
