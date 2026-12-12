@@ -20,6 +20,9 @@ param foundryAccountName = 'foundry-agents-prod-001'
 param foundryLocation = 'eastus'                 // where gpt-4.1-mini quota exists today; check before the first run
 param modelCapacityK = 50
 
+param createDeployIdentity = true
+param githubSubject = 'repo:unowho13@140517745/applied-ai-agents@1491139507:environment:agents-prod'
+
 param corsOrigins = [
   'https://applied-ai-center.com'
 ]
@@ -29,6 +32,5 @@ param budgetStartDate = '2027-01-01'
 
 // Supplied by infra.yml from GitHub variables:
 param adminObjectId = ''
-param deployPrincipalId = ''
 param foundryUserRoleId = ''
 param budgetEmails = []

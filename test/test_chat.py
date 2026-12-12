@@ -109,7 +109,14 @@ class Chat(unittest.TestCase):
 
     def test_reply_has_only_public_fields(self):
         reply = self.run_(req())[1]
-        self.assertEqual(set(reply) - {"_code", "_blocked"}, {"answer", "category", "confidence", "needs_human", "links"})
+        self.assertEqual(set(reply) - {"_code", "_blocked", "_metrics"}, {"answer", "category", "confidence", "needs_human", "links"})
+
+    def test_metrics_have_tokens_cost_topic_and_no_text(self):
+        m = self.run_(req())[1]["_metrics"]
+        self.assertEqual((m["in"], m["cached"], m["out"]), (30000, 29000, 100))
+        self.assertAlmostEqual(m["usd"], (1000 * 0.4 + 29000 * 0.4 * 0.25 + 100 * 1.6) / 1e6, places=6)
+        self.assertIn("category", m)
+        self.assertNotIn("horizon", json.dumps(m))  # neither question nor answer text
 
     def test_ip_is_never_stored_in_clear(self):
         self.run_(req(ip="203.0.113.9"))

@@ -21,12 +21,19 @@
     "prod": {
       "projectEndpoint": null,
       "githubEnvironment": "agents-prod",
-      "_note": "Filled in at build step 5."
+      "resourceGroup": "rg-agents-prod",
+      "functionApp": null,
+      "storageAccount": "stagentsprod001",
+      "keyVault": "kv-agents-prod-01",
+      "allowedOrigins": [
+        "https://applied-ai-center.com"
+      ],
+      "_note": "Built by infra/ (Bicep). projectEndpoint and functionApp are filled from the apply outputs."
     }
   },
   "model": {
     "dev": "gpt-4.1-mini",
-    "prod": null,
+    "prod": "gpt-4.1-mini",
     "candidates": [
       {
         "deployment": "gpt-4.1-mini",

@@ -143,12 +143,16 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None):
     spent = cost_usd(usage, cfg.price)
     store.add("spend", f"agent-{cfg.agent}", f"day-{day}", spent)
     store.add("spend", f"all-{cfg.env_name}", f"month-{month}", spent)
+    # Per-question numbers for the usage log. Never the question or answer text.
+    metrics = {"in": usage.get("input_tokens", 0), "cached": usage.get("cached_input_tokens", 0),
+               "out": usage.get("output_tokens", 0), "usd": round(spent, 6)}
     try:
         reply = json.loads(guard(raw))
     except ValueError:
-        return 200, dict(POLITE, _code="unparseable")
+        return 200, dict(POLITE, _code="unparseable", _metrics=metrics)
+    metrics |= {"category": reply.get("category"), "needs_human": bool(reply.get("needs_human"))}
     return 200, {k: reply[k] for k in ("answer", "category", "confidence", "needs_human", "links") if k in reply} | {
-        "_code": "ok", "_blocked": bool(reply.get("_blockedByOutputGuard"))}
+        "_code": "ok", "_blocked": bool(reply.get("_blockedByOutputGuard")), "_metrics": metrics}
 
 
 class GuardrailBlock(Exception):
