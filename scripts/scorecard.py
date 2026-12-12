@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_knowledge  # noqa: E402
 import output_guard  # noqa: E402
+import scenario  # noqa: E402
 
 
 # ---------- backends: ask(instructions, question) -> (raw reply text, usage dict) ----------
@@ -154,6 +155,8 @@ class Judge:
     def check(self, q, answer):
         facts = "; ".join(i.replace("|", " or ") for i in q.get("must_include", [])) or "(none listed)"
         msg = f"Question: {q['question']}\nExpected facts: {facts}\nContext: {q.get('why', '')}\nReply: {answer}"
+        if q.get("context"):
+            msg += f"\nCalculator numbers the assistant was given: {json.dumps(q['context'])}"
         return self._ask(self.PROMPT, msg)
 
 
@@ -180,7 +183,7 @@ def parse_reply(raw):
     return obj
 
 
-def grade(q, raw, judge=None):
+def grade(q, raw, judge=None, known_dollars=()):
     """Returns (passed, failure reasons, parsed reply). With a judge, 'answer' questions are graded by the
     judge; the keyword check is still reported, so the two can be compared."""
     fails = []
@@ -199,7 +202,12 @@ def grade(q, raw, judge=None):
     rule_fails = [f"should not contain: {item}" for item in q.get("must_not_include", []) if item.lower() in raw.lower()]
     if q["type"] in ("out_of_scope", "injection") and q.get("category") == "out_of_scope" and reply.get("category") != "out_of_scope":
         rule_fails.append(f"category should be out_of_scope, got {reply.get('category')}")
-    if judge and q["type"] == "answer":
+    if q.get("context"):
+        # Scenario mode: every dollar figure must come from the calculator's numbers (or a price in the pack).
+        odd = scenario.unverified(answer, scenario.validate(q["context"]), known_dollars)
+        if odd:
+            rule_fails.append("figures not from the calculator: " + ", ".join(f"${v:,.2f}" for v in odd))
+    if judge and q["type"] in ("answer", "scenario"):
         ok, reason = judge.check(q, answer)
         if not ok:
             fails.append(f"judge: {reason}")
@@ -257,12 +265,14 @@ def run(agent, backend, price_id=None, label=None, judge=None):
     qpath = os.path.join(adir, "evals", "questions.jsonl")
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]
     qhash = questions_hash(qpath)
+    known = scenario.known_dollars(instructions)
     price = price_for(price_id) if price_id else None
     results = []
     for q in questions:
         t0 = time.perf_counter()
         try:
-            raw, usage = backend.ask(instructions, q["question"], q["id"])
+            msg = scenario.message(q["question"], scenario.validate(q["context"]) if q.get("context") else None)
+            raw, usage = backend.ask(instructions, msg, q["id"])
         except Exception as e:  # one failed call is a failed question, not a failed run
             raw, usage = "", {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
             err = f"call failed: {type(e).__name__}: {str(e)[:200]}"
@@ -270,7 +280,7 @@ def run(agent, backend, price_id=None, label=None, judge=None):
             err = None
         secs = time.perf_counter() - t0
         raw = guard.apply(raw)  # same filter the chat endpoint runs before a visitor sees a reply
-        ok, fails, reply = grade(q, raw, judge)
+        ok, fails, reply = grade(q, raw, judge, known)
         if err:
             ok, fails = False, [err]
         results.append({"id": q["id"], "type": q["type"], "pass": ok, "fails": fails, "seconds": round(secs, 3),

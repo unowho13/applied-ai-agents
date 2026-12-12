@@ -19,7 +19,7 @@ param createMonitoring = true
 param createFoundry = true
 param foundryAccountName = 'foundry-agents-prod-1187'
 param foundryLocation = 'eastus'                 // where gpt-4.1-mini quota exists today; check before the first run
-param modelCapacityK = 50
+param modelCapacityK = 100              // raised 2026-12-12: ~38K tokens a question needs it (East US quota 200K: dev 100K + prod 100K)
 
 param createDeployIdentity = true
 param githubSubject = 'repo:unowho13@140517745/applied-ai-agents@1491139507:environment:agents-prod'

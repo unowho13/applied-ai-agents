@@ -9,12 +9,14 @@ Order of checks for every request (cheapest first, so abuse costs nothing):
   6. Ask the agent; on a platform guardrail block, return a polite refusal.
   7. Output guard: drop replies that quote the instructions, strip off-site links.
   8. Record the real cost against the daily and monthly counters.
-Nothing the visitor typed is logged.
+Nothing the visitor typed or sent is logged (scenario context included).
 """
 import datetime as dt
 import hashlib
 import json
 import re
+
+import scenario
 
 FIELDS = {"question", "chatId", "turnstileToken", "context"}
 CHAT_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -32,7 +34,8 @@ class Reject(Exception):
 
 
 def parse_request(content_type, body, max_bytes, max_chars):
-    """Input boundary. Returns (question, chat_id, token). Any file, form or unknown field is refused."""
+    """Input boundary. Returns (question, chat_id, token, context). Any file, form or unknown field is refused.
+    context is optional (v2 scenario mode): whitelisted calculator numbers only, validated by scenario.py."""
     if (content_type or "").split(";")[0].strip().lower() != "application/json":
         raise Reject(415, "json_only")
     if len(body) > max_bytes:
@@ -52,9 +55,13 @@ def parse_request(content_type, body, max_bytes, max_chars):
         raise Reject(400, "bad_chat_id")
     if not isinstance(token, str) or not token:
         raise Reject(400, "no_token")
+    ctx = None
     if data.get("context") is not None:
-        raise Reject(400, "context_not_enabled")  # v2 adds whitelisted calculator inputs; refused until then
-    return q.strip(), chat, token
+        try:
+            ctx = scenario.validate(data["context"])
+        except scenario.BadContext:
+            raise Reject(400, "bad_context")
+    return q.strip(), chat, token, ctx
 
 
 def origin_allowed(origin, patterns):
@@ -108,16 +115,17 @@ def dead_man_tripped(last_checkin, days, now):
     return (now.date() - last).days > days
 
 
-def handle(cfg, req, store, turnstile, agent, guard, now=None):
+def handle(cfg, req, store, turnstile, agent, guard, now=None, known_dollars=()):
     """req: dict with content_type, body (bytes), origin, ip. Returns (status, reply dict).
     store: get(table, pk, rk)->float, add(table, pk, rk, amount)->float. turnstile(token, ip)->bool.
-    agent(question)->(raw_reply, usage) and may raise; guard(raw)->raw."""
+    agent(question)->(raw_reply, usage) and may raise; guard(raw)->raw.
+    known_dollars: dollar figures from the knowledge pack (model prices), which scenario answers may also quote."""
     now = now or dt.datetime.now(dt.timezone.utc)
     day, month = now.strftime("%Y-%m-%d"), now.strftime("%Y-%m")
     try:
         if not origin_allowed(req.get("origin"), cfg.origins):
             raise Reject(403, "origin")
-        q, chat, token = parse_request(req.get("content_type"), req.get("body", b""), cfg.max_bytes, cfg.max_chars)
+        q, chat, token, ctx = parse_request(req.get("content_type"), req.get("body", b""), cfg.max_bytes, cfg.max_chars)
         if not cfg.enabled:
             raise Reject(503, "kill_switch", PAUSED)
         if dead_man_tripped(cfg.last_checkin, cfg.dead_man_days, now):
@@ -135,7 +143,7 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None):
     except Reject as r:
         return r.status, dict(r.reply or {"error": r.code}, _code=r.code)
     try:
-        raw, usage = agent(q)
+        raw, usage = agent(scenario.message(q, ctx))
     except GuardrailBlock:
         return 200, dict(POLITE, _code="guardrail")
     except Exception:
@@ -151,6 +159,14 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None):
     except ValueError:
         return 200, dict(POLITE, _code="unparseable", _metrics=metrics)
     metrics |= {"category": reply.get("category"), "needs_human": bool(reply.get("needs_human"))}
+    if ctx:
+        # Scenario mode: log only which calculator it came from (never the numbers), and flag any dollar
+        # figure the agent stated that the calculator did not give it.
+        metrics["ctx"] = ctx["page"]
+        odd = scenario.unverified(reply.get("answer", ""), ctx, known_dollars)
+        if odd:
+            metrics["unverified"] = len(odd)
+            reply["answer"] = reply.get("answer", "").rstrip() + " " + scenario.NOTE
     return 200, {k: reply[k] for k in ("answer", "category", "confidence", "needs_human", "links") if k in reply} | {
         "_code": "ok", "_blocked": bool(reply.get("_blockedByOutputGuard")), "_metrics": metrics}
 

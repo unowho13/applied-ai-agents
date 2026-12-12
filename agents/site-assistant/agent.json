@@ -11,7 +11,6 @@
       "keyVault": "kv-agents-dev-01",
       "allowedOrigins": [
         "https://proud-sand-0d8d5250f-*.eastus2.5.azurestaticapps.net",
-        "https://proud-sand-0d8d5250f-88.eastus2.5.azurestaticapps.net",
         "http://localhost:8000"
       ],
       "_resources": "Built 2026-12-08..12 (portal) and managed by infra/ (Bicep) since 2026-12-12.",
@@ -111,7 +110,7 @@
       "textOnly": true,
       "fileUpload": false,
       "maxQuestionChars": 500,
-      "maxBodyBytes": 4096,
+      "maxBodyBytes": 6144,
       "contentType": "application/json",
       "allowedFields": [
         "question",
@@ -119,7 +118,7 @@
         "turnstileToken",
         "context"
       ],
-      "_context": "Optional page context for v2 (calculator inputs): whitelisted numeric and fixed-choice fields only, never free text, never logged."
+      "_context": "Scenario mode (v2, 2026-12-12): optional page context from the ROI or Project Cost calculator, validated by scripts/scenario.py: whitelisted numbers and fixed choices only, never free text, never logged, not stored by Foundry (store=false). Dollar figures in a reply that the context does not back get a 'check the calculator' note."
     },
     "output": {
       "format": "strict JSON text (see output)",

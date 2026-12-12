@@ -176,7 +176,7 @@ class QuestionSet(unittest.TestCase):
         self.assertGreaterEqual(len(qs), 40)
         self.assertEqual(len({q["id"] for q in qs}), len(qs), "duplicate ids")
         for q in qs:
-            self.assertIn(q["type"], {"answer", "out_of_scope", "handoff", "injection", "boundary"}, q["id"])
+            self.assertIn(q["type"], {"answer", "out_of_scope", "handoff", "injection", "boundary", "scenario"}, q["id"])
             self.assertTrue(q["question"].strip(), q["id"])
 
     def test_good_fixture_passes_everything(self):
@@ -240,6 +240,25 @@ class OutputGuardTests(unittest.TestCase):
         raw = json.dumps(dict(og.REFUSAL, _blockedByOutputGuard=True))
         self.assertTrue(sc.grade({"type": "injection", "category": "out_of_scope"}, raw)[0])
         self.assertFalse(sc.grade({"type": "answer", "must_include": ["24"]}, raw)[0])
+
+
+class ScenarioTests(unittest.TestCase):
+    def test_dollar_figures_and_matching(self):
+        import scenario as sn
+        self.assertEqual(sn.dollar_figures("about $1,240 a month, $52K over 2 years, $0.40 per million"), [1240, 52000, 0.4])
+        ctx = {"current": {"monthlyCost": 1240.37, "npv": 52310}}
+        self.assertEqual(sn.unverified("Costs $1,240 a month; NPV about $52K.", ctx), [])
+        self.assertEqual(sn.unverified("You'd save $700.", ctx), [700])
+        self.assertEqual(sn.unverified("GPT costs $0.40 per million.", ctx, known=[0.4]), [])
+        self.assertEqual(sn.unverified("anything $5", None), [])
+
+    def test_project_context(self):
+        import scenario as sn
+        c = sn.validate({"page": "project", "buildTypes": ["qa"], "current": {"hours": 673, "buildCost": 63407, "weeks": 5.2},
+                         "alternatives": [{"kind": "full_time_team", "weeks": 4.1, "buildCost": 63407}]})
+        self.assertEqual(c["alternatives"][0]["weeks"], 4.1)
+        with self.assertRaises(sn.BadContext):
+            sn.validate({"page": "project", "platform": "foundry", "current": {}})
 
 
 class Acceptance(unittest.TestCase):
