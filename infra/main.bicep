@@ -184,6 +184,9 @@ resource newProject 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' =
 resource modelDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = if (createFoundry) {
   parent: newFoundry
   name: modelDeploymentName
+  // Foundry accepts one change at a time per account: creating the project and the
+  // model deployment in parallel fails with RequestConflict, so run them in order.
+  dependsOn: [newProject]
   sku: { name: 'GlobalStandard', capacity: modelCapacityK }
   properties: {
     model: { format: 'OpenAI', name: modelName, version: modelVersion }
