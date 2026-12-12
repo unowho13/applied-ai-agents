@@ -90,6 +90,11 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
 resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
   parent: storage
   name: 'default'
+  properties: {
+    // Keep deleted blobs and containers for 7 days (the portal's default; a mistake stays recoverable).
+    deleteRetentionPolicy: { enabled: true, days: 7, allowPermanentDelete: false }
+    containerDeleteRetentionPolicy: { enabled: true, days: 7 }
+  }
 }
 
 resource deploymentContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
@@ -199,7 +204,8 @@ resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
 resource site 'Microsoft.Web/sites@2024-04-01' = {
   name: functionAppName
   location: location
-  tags: tags
+  // The hidden-link tag is how the portal links the app to its App Insights.
+  tags: union(tags, { 'hidden-link: /app-insights-resource-id': appInsightsId })
   kind: 'functionapp,linux'
   identity: { type: 'SystemAssigned' }
   properties: union({
