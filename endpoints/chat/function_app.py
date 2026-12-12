@@ -82,8 +82,13 @@ def turnstile(token, ip):
                                    "remoteip": ip or ""}).encode()
     try:
         with urllib.request.urlopen("https://challenges.cloudflare.com/turnstile/v0/siteverify", data, timeout=5) as r:
-            return bool(json.loads(r.read()).get("success"))
-    except Exception:
+            res = json.loads(r.read())
+        if not res.get("success"):
+            # Cloudflare's error codes only (e.g. invalid-input-secret, timeout-or-duplicate); no token, no IP.
+            logging.warning("turnstile failed: %s token=%s", ",".join(res.get("error-codes", [])), "present" if token else "empty")
+        return bool(res.get("success"))
+    except Exception as ex:
+        logging.warning("turnstile check error: %s", type(ex).__name__)
         return False  # fail closed
 
 
