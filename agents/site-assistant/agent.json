@@ -23,8 +23,8 @@
       "githubEnvironment": "agents-prod",
       "resourceGroup": "rg-agents-prod",
       "functionApp": null,
-      "storageAccount": "stagentsprod001",
-      "keyVault": "kv-agents-prod-01",
+      "storageAccount": "stagentsprod1187",
+      "keyVault": "kv-agents-prod-1187",
       "allowedOrigins": [
         "https://applied-ai-center.com"
       ],
