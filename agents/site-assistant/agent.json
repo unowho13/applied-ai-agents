@@ -6,15 +6,16 @@
     "dev": {
       "projectEndpoint": "https://foundry-agents-dev-1187.services.ai.azure.com/api/projects/proj-agents-dev",
       "githubEnvironment": "agents-dev",
-      "functionApp": null,
+      "functionApp": "func-agents-dev-eus2-001",
       "storageAccount": "stagentsdev003",
-      "keyVault": null,
+      "keyVault": "kv-agents-dev-01",
       "allowedOrigins": [
         "https://proud-sand-0d8d5250f-*.eastus2.5.azurestaticapps.net",
         "http://localhost:8000"
       ],
-      "_resources": "Filled in after Joel creates them (build step 4).",
-      "resourceGroup": "rg-agents-dev"
+      "_resources": "Built 2026-12-08..12 (portal) and managed by infra/ (Bicep) since 2026-12-12.",
+      "resourceGroup": "rg-agents-dev",
+      "functionHost": "func-agents-dev-eus2-001-eebwd7exgec9gnbv.eastus2-01.azurewebsites.net"
     },
     "prod": {
       "projectEndpoint": null,
