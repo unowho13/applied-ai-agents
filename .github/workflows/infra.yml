@@ -67,8 +67,10 @@ jobs:
           EMAILS: ${{ secrets.BUDGET_EMAILS }}
         run: |
           set -euo pipefail
+          # Foundry User was renamed from Azure AI User; accept either name.
           ROLE=$(az role definition list --name "Foundry User" --query "[0].name" -o tsv)
-          [ -n "$ROLE" ] || { echo "Role 'Foundry User' not found"; exit 1; }
+          [ -n "$ROLE" ] || ROLE=$(az role definition list --name "Azure AI User" --query "[0].name" -o tsv)
+          [ -n "$ROLE" ] || { echo "Role 'Foundry User' / 'Azure AI User' not found"; exit 1; }
           EMAILS_JSON=$(python3 -c "import json,os; print(json.dumps([e.strip() for e in os.environ['EMAILS'].split(',') if e.strip()]))")
           ARGS=(--resource-group "$RG" --parameters "infra/$ENV.bicepparam"
                 --parameters adminObjectId="$ADMIN" deployPrincipalId="$DEPLOYER" foundryUserRoleId="$ROLE"
