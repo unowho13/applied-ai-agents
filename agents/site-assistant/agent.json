@@ -19,16 +19,17 @@
       "functionHost": "func-agents-dev-eus2-001-eebwd7exgec9gnbv.eastus2-01.azurewebsites.net"
     },
     "prod": {
-      "projectEndpoint": null,
+      "projectEndpoint": "https://foundry-agents-prod-1187.services.ai.azure.com/api/projects/proj-agents-prod",
       "githubEnvironment": "agents-prod",
       "resourceGroup": "rg-agents-prod",
-      "functionApp": null,
+      "functionApp": "func-agents-prod-eus2-001",
       "storageAccount": "stagentsprod1187",
       "keyVault": "kv-agents-prod-1187",
       "allowedOrigins": [
         "https://applied-ai-center.com"
       ],
-      "_note": "Built by infra/ (Bicep). projectEndpoint and functionApp are filled from the apply outputs."
+      "_note": "Built by infra/ (Bicep). projectEndpoint and functionApp are filled from the apply outputs.",
+      "functionHost": "func-agents-prod-eus2-001.azurewebsites.net"
     }
   },
   "model": {
