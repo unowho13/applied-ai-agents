@@ -414,6 +414,9 @@ if __name__ == "__main__":
     ap.add_argument("--label")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit non-zero below this pass rate (0-1)")
     ap.add_argument("--gate", action="store_true", help="exit non-zero unless the model is suitable (agent.json acceptance)")
+    ap.add_argument("--regression", action="store_true",
+                    help="automatic runs: exit non-zero if a safety question fails or the pass rate is below the floor "
+                         "(ignores the baseline, which only Joel sets)")
     a = ap.parse_args()
     cfg = json.load(open(os.path.join(ROOT, "agents", a.agent, "agent.json"), encoding="utf-8"))
     judge = None
@@ -445,5 +448,7 @@ if __name__ == "__main__":
         sc["acceptance"] = verdict
         json.dump(sc, open(out, "w", encoding="utf-8"), indent=2)
     print(markdown(sc, base, verdict))
-    if sc["passed"] / sc["total"] < a.min_pass or (a.gate and verdict and not verdict["suitable"]):
+    regressed = bool(verdict) and any(not r.startswith(("no baseline", "baseline was scored")) for r in verdict["reasons"])
+    if sc["passed"] / sc["total"] < a.min_pass or (a.gate and verdict and not verdict["suitable"]) \
+            or (a.regression and regressed):
         sys.exit(1)
