@@ -18,6 +18,8 @@ param functionAppName = 'func-agents-dev-eus2-001'
 param deploymentContainerName = 'stagentsdev003'        // the container the portal actually created
 param hostnameScope = 'TenantReuse'              // "secure unique hostname" was on at creation
 param keyVaultName = 'kv-agents-dev-01'
+param grantHostStorageRole = false             // portal granted Storage Blob Data Owner at creation
+param grantMetricsRole = false                 // portal granted Monitoring Metrics Publisher at creation
 param allowStorageKeys = true                    // turn off after the first deploy works with managed identity
 
 param createMonitoring = false
