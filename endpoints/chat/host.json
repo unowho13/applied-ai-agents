@@ -2,7 +2,7 @@
   "version": "2.0",
   "logging": {
     "applicationInsights": {
-      "samplingSettings": { "isEnabled": true, "excludedTypes": "Request" }
+      "samplingSettings": { "isEnabled": true, "excludedTypes": "Request;Trace" }
     },
     "logLevel": { "default": "Warning", "Function.chat": "Information", "Host.Results": "Information" }
   },
