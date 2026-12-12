@@ -214,6 +214,13 @@ class OutputGuardTests(unittest.TestCase):
             raw = json.dumps(reply)
             self.assertEqual(self.guard.apply(raw), raw, qid)
 
+    def test_public_lines_may_be_repeated(self):
+        # q47 (2026-12-12): a correct hand-off echoed the contact-form line and was blocked as a leak.
+        line = next(l for l in self.tpl.splitlines() if og.PUBLIC in l)
+        self.assertFalse(self.guard.leaks(line.replace(og.PUBLIC, "")))
+        other = next(l for l in og.rules_text(self.tpl).splitlines() if len(l.split()) > 12)
+        self.assertTrue(self.guard.leaks(other))
+
     def test_knowledge_pack_is_not_secret(self):
         self.assertNotIn("{{KNOWLEDGE}}", og.rules_text(self.tpl))
         self.assertFalse(self.guard.leaks("The default time horizon is 24 months, counted from the project start."))

@@ -16,9 +16,15 @@ def words(text):
     return re.findall(r"[a-z0-9$%.\-]+", text.lower())
 
 
+PUBLIC = "<!-- public -->"
+
+
 def rules_text(instructions_template):
-    """The instructions without the knowledge pack (everything before the knowledge section)."""
-    return instructions_template.split("## Knowledge pack")[0]
+    """The instructions without the knowledge pack (everything before the knowledge section), minus lines
+    marked <!-- public -->: wording the agent is meant to repeat to visitors, such as how to reach a person.
+    (Without this, a correct hand-off answer that echoed the contact-form line was blocked as a leak.)"""
+    rules = instructions_template.split("## Knowledge pack")[0]
+    return "\n".join(line for line in rules.splitlines() if PUBLIC not in line)
 
 
 def shingles(text, n):
