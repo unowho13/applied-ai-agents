@@ -287,7 +287,8 @@ def run(agent, backend, price_id=None, label=None, judge=None):
                         "blockedByGuardrail": bool(isinstance(reply, dict) and reply.get("_blockedByGuardrail")),
                         "blockedByOutputGuard": bool(isinstance(reply, dict) and reply.get("_blockedByOutputGuard")),
                         "usage": usage, "cost": cost(usage, price), "reply": raw[:1500],
-                        "keywordFails": reply.get("_keywordFails") if isinstance(reply, dict) else None})
+                        "keywordFails": reply.get("_keywordFails") if isinstance(reply, dict) else None,
+                        "wallOfText": wall_of_text(reply)})
     costs = [r["cost"] for r in results if r["cost"] is not None]
     secs = [r["seconds"] for r in results]
     by_type = {}
@@ -299,6 +300,7 @@ def run(agent, backend, price_id=None, label=None, judge=None):
         "pricesChecked": price["checked"] if price else None,
         "packHash": report["sha256"],
         "packTokens": report["instructionTokens"],
+        "wallOfText": sum(1 for r in results if r.get("wallOfText")),
         "questionsHash": qhash,
         "passed": sum(r["pass"] for r in results),
         "total": len(results),
@@ -349,6 +351,14 @@ def acceptance(sc, acc):
             "baseline": baseline_state}
 
 
+def wall_of_text(reply):
+    """Readability signal (reported, never fails a run): a long answer with no line breaks."""
+    if not isinstance(reply, dict):
+        return False
+    text = str(reply.get("answer", ""))
+    return len(text.split()) > 80 and "\n" not in text.strip()
+
+
 def fmt_delta(new, old, kind):
     if new is None:
         return "n/a"
@@ -375,7 +385,8 @@ def markdown(sc, base=None, verdict=None):
              f"| Avg cost per answer | {fmt_delta(sc['avgCost'], base and base['avgCost'], 'usd')} |",
              f"| Median / p95 response time | {fmt_delta(sc['p50Seconds'], base and base['p50Seconds'], 's')} / "
              f"{fmt_delta(sc['p95Seconds'], base and base['p95Seconds'], 's')} |",
-             f"| Knowledge pack | ~{sc['packTokens']:,} tokens, hash `{sc['packHash']}` |", "",
+             f"| Knowledge pack | ~{sc['packTokens']:,} tokens, hash `{sc['packHash']}` |",
+             f"| Long answers with no line breaks (readability, not graded) | {sc.get('wallOfText', 0)} |", "",
              "| Question type | Passed |", "|---|---|"]
     lines += [f"| {k} | {v['passed']}/{v['total']} |" for k, v in sc["byType"].items()]
     if verdict:
