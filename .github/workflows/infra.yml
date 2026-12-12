@@ -81,8 +81,9 @@ jobs:
             echo "Applied. Outputs:" >> "$GITHUB_STEP_SUMMARY"
             sed 's/^/    /' outputs.json >> "$GITHUB_STEP_SUMMARY"
           else
-            az deployment group what-if "${ARGS[@]}" --result-format FullResourcePayloads --no-pretty-print > whatif.json
-            az deployment group what-if "${ARGS[@]}" --result-format ResourceIdOnly | tee -a "$GITHUB_STEP_SUMMARY"
+            # Full property-level diff, so every change to an existing resource is visible.
+            az deployment group what-if "${ARGS[@]}" --result-format FullResourcePayloads | tee whatif.txt
+            { echo '```'; sed 's/\x1b\[[0-9;]*m//g' whatif.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Re-apply the app's own settings (a Bicep deploy replaces the settings list)
         if: inputs.mode == 'apply' && inputs.env == 'dev'
