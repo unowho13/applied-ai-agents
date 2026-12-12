@@ -24,3 +24,7 @@ Actions > Infra (Bicep) > Run workflow > pick env and mode. Always run **what-if
 - A Bicep deploy replaces the Function app's settings list. The workflow re-runs `deploy-chat.yml` after a dev apply to put the app's settings back.
 - `hostnameScope`, the plan name and the budget start date can't change after creation.
 - The Foundry role is looked up by name ("Foundry User") at deploy time, so a rename shows up as a clear failure, not a wrong grant.
+
+## Prod specifics
+- `prod.bicepparam` sets `createDeployIdentity = true`: Bicep creates `id-github-agents-prod` and its federated credential for GitHub environment `agents-prod`. Its client ID is in the apply outputs (`deployClientId`); put it in the `agents-prod` environment as `AZURE_CLIENT_ID`.
+- Prod deploys are manual: Actions > Deploy chat > Run workflow > env `prod`. They wait for the `agents-prod` reviewer.

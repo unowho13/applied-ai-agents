@@ -1,7 +1,7 @@
 # Deploy an agent to dev: publish a new agent version in Foundry, then deploy the chat endpoint
 # (Azure Functions, Flex Consumption) with its settings. Every deploy is also a "check-in" that resets the
 # 90-day dead-man switch. Signs in with GitHub OIDC through the agents-dev environment: no keys.
-name: Deploy chat (dev)
+name: Deploy chat
 
 on:
   push:
@@ -16,21 +16,27 @@ on:
       agent:
         description: Agent folder under agents/
         default: site-assistant
+      env:
+        description: Environment (prod waits for the agents-prod reviewer)
+        type: choice
+        options: [dev, prod]
+        default: dev
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: deploy-chat-dev
+  group: deploy-chat-${{ inputs.env || 'dev' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: agents-dev
+    environment: agents-${{ inputs.env || 'dev' }}
     env:
       AGENT: ${{ inputs.agent || 'site-assistant' }}
+      ENV: ${{ inputs.env || 'dev' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out the site content (public repo) for the knowledge pack
@@ -47,14 +53,15 @@ jobs:
       - name: Read settings from agent.json
         id: cfg
         run: |
-          python3 - "$AGENT" >> "$GITHUB_OUTPUT" <<'PY'
+          python3 - "$AGENT" "$ENV" >> "$GITHUB_OUTPUT" <<'PY'
           import json, sys
           a = json.load(open(f"agents/{sys.argv[1]}/agent.json"))
           lim = json.load(open("agents/limits.json"))
-          dev = a["environments"]["dev"]
+          env = sys.argv[2]
+          dev = a["environments"][env]
           if not dev.get("functionApp"):
               print("skip=true"); raise SystemExit
-          cand = next(c for c in a["model"]["candidates"] if c["deployment"] == a["model"]["dev"])
+          cand = next(c for c in a["model"]["candidates"] if c["deployment"] == a["model"][env])
           p = cand["prices"]
           print("skip=false")
           print(f"name={a['name']}")
@@ -64,8 +71,8 @@ jobs:
           print(f"table=https://{dev['storageAccount']}.table.core.windows.net")
           print(f"kv={dev['keyVault']}")
           print(f"origins={','.join(dev['allowedOrigins'])}")
-          print(f"daily={a['limits']['dev']['dailyUsd']}")
-          print(f"monthly={lim['monthlyUsdAllAgents']['dev']}")
+          print(f"daily={a['limits'][env]['dailyUsd']}")
+          print(f"monthly={lim['monthlyUsdAllAgents'][env]}")
           print(f"deadman={lim['deadManDays']}")
           print(f"pin={p['pin']}"); print(f"pout={p['pout']}"); print(f"cache={p.get('cacheFactor', 1)}")
           print(f"perchat={a['limits']['questionsPerChat']}"); print(f"perip={a['limits']['questionsPerIpPerDay']}")
@@ -75,7 +82,7 @@ jobs:
           PY
       - name: Not set up yet
         if: steps.cfg.outputs.skip == 'true'
-        run: echo "agent.json has no dev functionApp yet; nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "agent.json has no functionApp for this environment yet; nothing to deploy." >> "$GITHUB_STEP_SUMMARY"
       - name: Sign in to Azure (OIDC, no secret)
         if: steps.cfg.outputs.skip == 'false'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -87,7 +94,7 @@ jobs:
         if: steps.cfg.outputs.skip == 'false'
         run: |
           pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
-          python3 scripts/publish_agent.py "$AGENT" --env dev | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/publish_agent.py "$AGENT" --env "$ENV" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Package the endpoint
         if: steps.cfg.outputs.skip == 'false'
         run: |
@@ -110,7 +117,7 @@ jobs:
         run: |
           o() { echo "$C" | python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
           az functionapp config appsettings set -g "$(o rg)" -n "$(o app)" --output none --settings \
-            AGENT_NAME="$(o name)" AGENTS_ENV=dev PROJECT_ENDPOINT="$(o endpoint)" TABLE_ENDPOINT="$(o table)" \
+            AGENT_NAME="$(o name)" AGENTS_ENV="$ENV" PROJECT_ENDPOINT="$(o endpoint)" TABLE_ENDPOINT="$(o table)" \
             ALLOWED_ORIGINS="$(o origins)" DAILY_CAP_USD="$(o daily)" MONTHLY_CAP_USD="$(o monthly)" \
             DEAD_MAN_DAYS="$(o deadman)" LAST_CHECKIN="$(date -u +%F)" \
             PRICE_IN="$(o pin)" PRICE_OUT="$(o pout)" PRICE_CACHE_FACTOR="$(o cache)" \
