@@ -42,6 +42,9 @@ param modelVersion string = '2025-04-14'
 param modelCapacityK int = 50
 
 // ---- Function app
+@description('False when the portal already granted these at creation (same principal/role/scope under a different ID).')
+param grantHostStorageRole bool = true
+param grantMetricsRole bool = true
 param maxInstances int = 2
 param instanceMemoryMB int = 512
 param corsOrigins array
@@ -240,7 +243,7 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
 // ================= Role assignments =================
 // Function app identity: host storage (blob), deployment package (blob), spend counters (table),
 // Turnstile secret (Key Vault), telemetry (App Insights), calling the agent (Foundry).
-resource fnBlobOwner 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+resource fnBlobOwner 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (grantHostStorageRole) {
   scope: storage
   name: guid(storage.id, site.id, roles.storageBlobDataOwner)
   properties: {
@@ -270,7 +273,7 @@ resource fnSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource fnMetricsNew 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (createMonitoring) {
+resource fnMetricsNew 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (createMonitoring && grantMetricsRole) {
   scope: newAppInsights
   name: guid(appInsightsId, site.id, roles.monitoringMetricsPublisher)
   properties: {
@@ -280,7 +283,7 @@ resource fnMetricsNew 'Microsoft.Authorization/roleAssignments@2022-04-01' = if 
   }
 }
 
-resource fnMetricsExisting 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!createMonitoring) {
+resource fnMetricsExisting 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!createMonitoring && grantMetricsRole) {
   scope: existingAppInsights
   name: guid(appInsightsId, site.id, roles.monitoringMetricsPublisher)
   properties: {
