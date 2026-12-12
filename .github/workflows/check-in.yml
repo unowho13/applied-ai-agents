@@ -1,5 +1,6 @@
 # Dead-man switch check-in (Joel, 2026-12-10): every agent stops answering if there has been no check-in
-# for 90 days (agents/limits.json). Any deploy checks in; run this by hand to check in without deploying.
+# for 90 days (agents/limits.json). Any deploy checks in for its environment; run this by hand to check in
+# dev and prod without deploying. The prod job waits for the agents-prod reviewer's approval.
 name: Check in
 
 on:
@@ -12,7 +13,11 @@ permissions:
 jobs:
   check-in:
     runs-on: ubuntu-latest
-    environment: agents-dev
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, prod]
+    environment: agents-${{ matrix.env }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -20,11 +25,13 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Set LAST_CHECKIN on every agent endpoint in dev
+      - name: Set LAST_CHECKIN on every agent endpoint in ${{ matrix.env }}
+        env:
+          ENV: ${{ matrix.env }}
         run: |
           for f in agents/*/agent.json; do
-            read -r app rg < <(python3 -c "import json,sys; d=json.load(open('$f'))['environments']['dev']; print(d.get('functionApp') or '', d.get('resourceGroup') or '')")
+            read -r app rg < <(python3 -c "import json,sys; d=json.load(open('$f'))['environments'][sys.argv[1]]; print(d.get('functionApp') or '', d.get('resourceGroup') or '')" "$ENV")
             [ -n "$app" ] || continue
             az functionapp config appsettings set -g "$rg" -n "$app" --settings LAST_CHECKIN="$(date -u +%F)" --output none
-            echo "Checked in $app: $(date -u +%F)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Checked in $app ($ENV): $(date -u +%F)" >> "$GITHUB_STEP_SUMMARY"
           done
