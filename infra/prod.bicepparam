@@ -11,12 +11,13 @@ param tags = {
   dataClassification: 'public'
 }
 
-param storageName = 'stagentsprod001'
-param keyVaultName = 'kv-agents-prod-01'
+// Storage, Key Vault and Foundry names are global across all of Azure; stagentsprod001 was already taken.
+param storageName = 'stagentsprod1187'
+param keyVaultName = 'kv-agents-prod-1187'
 
 param createMonitoring = true
 param createFoundry = true
-param foundryAccountName = 'foundry-agents-prod-001'
+param foundryAccountName = 'foundry-agents-prod-1187'
 param foundryLocation = 'eastus'                 // where gpt-4.1-mini quota exists today; check before the first run
 param modelCapacityK = 50
 
