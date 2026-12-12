@@ -135,8 +135,12 @@ def chat(req: func.HttpRequest) -> func.HttpResponse:
         _cache["store"], turnstile, agent, _guard())
     code = reply.pop("_code", "")
     blocked = reply.pop("_blocked", False)
-    logging.info("chat status=%s code=%s outputGuard=%s ms=%d", status, code, blocked,
-                 (time.perf_counter() - t0) * 1000)
+    metrics = reply.pop("_metrics", {})
+    ms = int((time.perf_counter() - t0) * 1000)
+    logging.info("chat status=%s code=%s outputGuard=%s ms=%d", status, code, blocked, ms)
+    # One JSON line per question for the usage report (tokens, cost, topic). No question text, no IP.
+    logging.info("chat_metrics %s", json.dumps({"agent": cfg.agent, "env": cfg.env_name, "status": status,
+                                                 "code": code, "ms": ms, "guard": blocked, **metrics}))
     return func.HttpResponse(json.dumps(reply), status_code=status, mimetype="application/json",
                              headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 

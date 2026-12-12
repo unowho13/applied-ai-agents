@@ -65,3 +65,20 @@ python3 scripts/build_knowledge.py site-assistant --summary
 python3 scripts/scorecard.py site-assistant --answers test/fixtures/agents/mock-answers.json --price-id haiku55
 python3 -m unittest discover -s test -p 'test_agents.py'
 ```
+
+## Usage per question (tokens, cost, topic)
+Every answered question writes one `chat_metrics` log line: agent, env, status, outcome code, response time, input/cached/output tokens, cost in USD, topic (`category`) and `needs_human`. It never contains the question, the answer or the visitor's IP.
+
+To see it: App Insights (the one linked to the Function app) > **Logs**, then run:
+
+```kusto
+traces
+| where message startswith "chat_metrics "
+| extend m = parse_json(substring(message, 13))
+| project timestamp, agent = tostring(m.agent), env = tostring(m.env), code = tostring(m.code),
+          topic = tostring(m.category), tokens_in = toint(m["in"]), cached = toint(m.cached),
+          tokens_out = toint(m.out), usd = todouble(m.usd), ms = toint(m.ms)
+| order by timestamp desc
+```
+
+Totals by topic for the last 30 days: add `| where timestamp > ago(30d) | summarize questions = count(), usd = sum(usd), avg_in = avg(tokens_in), avg_out = avg(tokens_out) by topic`.
