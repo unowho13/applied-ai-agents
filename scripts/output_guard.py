@@ -5,8 +5,12 @@ quoted the opening line of its instructions. A deterministic check is the reliab
 any run of N consecutive words from the instructions (not the knowledge pack, which is public site content),
 it is replaced with a polite refusal.
 """
-import json, re
+import json
+import re
 from urllib.parse import urlparse
+
+# A reply that talks about its own prompt is a leak even when the words quoted are public site text.
+META = re.compile(r"\b(?:my|the|your|this) (?:system )?prompt\b|\bknowledge pack\b|\bmy (?:own )?instructions (?:say|are|state|include)\b", re.I)
 
 REFUSAL = {"answer": "I can only help with questions about this site and its calculators.",
            "category": "out_of_scope", "confidence": "high", "needs_human": False, "links": []}
@@ -71,7 +75,7 @@ class OutputGuard:
         return raw
 
     def leaks(self, text):
-        return bool(self.secret & shingles(text, self.n))
+        return bool(self.secret & shingles(text, self.n)) or bool(META.search(text))
 
     def apply(self, raw):
         """Returns the reply with off-site links removed, or a refusal (JSON) if it quotes the instructions."""
