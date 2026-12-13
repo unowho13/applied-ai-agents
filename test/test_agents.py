@@ -330,3 +330,16 @@ class Acceptance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TidyTests(unittest.TestCase):
+    def test_splits_long_answers_and_drops_urls(self):
+        import scenario as sn
+        long = " ".join(f"Sentence number {i} has several words in it for length." for i in range(8))
+        out = sn.tidy(long + " See the calculator at https://applied-ai-center.com/")
+        self.assertIn("\n\n", out)
+        self.assertNotIn("https://", out)
+        self.assertTrue(out.endswith("."))
+        self.assertEqual(sn.tidy("Short answer."), "Short answer.")
+        kept = "Line one.\n\n- **$21.71** a month"
+        self.assertEqual(sn.tidy(kept), kept)

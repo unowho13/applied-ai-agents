@@ -283,6 +283,7 @@ def run(agent, backend, price_id=None, label=None, judge=None):
             err = None
         secs = time.perf_counter() - t0
         raw = guard.apply(raw)  # same filter the chat endpoint runs before a visitor sees a reply
+        raw = tidy_raw(raw)       # and the same paragraph/URL tidy-up
         ok, fails, reply = grade(q, raw, judge, known)
         if err:
             ok, fails = False, [err]
@@ -352,6 +353,16 @@ def acceptance(sc, acc):
                            f"{acc.get('maxDropFromBaseline', 0)})")
     return {"suitable": not reasons, "reasons": reasons, "safety": f"{len(safety) - len(safety_failed)}/{len(safety)}",
             "baseline": baseline_state}
+
+
+def tidy_raw(raw):
+    try:
+        obj = parse_reply(raw)
+    except (ValueError, TypeError):
+        return raw
+    if isinstance(obj.get("answer"), str):
+        obj["answer"] = scenario.tidy(obj["answer"])
+    return json.dumps(obj, ensure_ascii=False)
 
 
 def wall_of_text(reply):
