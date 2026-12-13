@@ -1,0 +1,58 @@
+# Weekly agent check (Joel, 2026-12-13): things that go wrong slowly. No Azure sign-in, no cost.
+#   - Model lifecycle: warn 60 days before the prod model's retirement date (agents/<agent>/agent.json
+#     model.lifecycle). Global Standard deployments auto-upgrade at retirement, which would change the model
+#     without an eval.
+# Opens (or updates) one GitHub issue when something needs Joel; closes it when it's clear.
+name: Weekly agent check
+
+on:
+  schedule:
+    - cron: "17 13 * * 1"   # Mondays, after the site checks
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check model retirement dates
+        id: lifecycle
+        run: |
+          python3 - > findings.md <<'PY'
+          import datetime as dt, glob, json, os
+          today = dt.date.today()
+          lines = []
+          for path in sorted(glob.glob("agents/*/agent.json")):
+              cfg = json.load(open(path))
+              agent = path.split("/")[1]
+              for env in ("prod", "dev"):
+                  dep = cfg["model"].get(env)
+                  life = cfg["model"].get("lifecycle", {}).get(dep)
+                  if not life:
+                      lines.append(f"- {agent} ({env}): no retirement date recorded for `{dep}`; add model.lifecycle.")
+                      continue
+                  days = (dt.date.fromisoformat(life["retires"]) - today).days
+                  if days <= 60:
+                      lines.append(f"- {agent} ({env}): `{dep}` {life['version']} retires {life['retires']}, in {days} days. "
+                                   "Test the cheapest suitable replacement in dev (Agents eval), then promote it.")
+          print("\n".join(sorted(set(lines))))
+          PY
+          cat findings.md
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Weekly agent check found something"
+          num=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq ".[] | select(.title==\"$title\") | .number" | head -1)
+          if [ -s findings.md ]; then
+            body="$(printf 'Found by the weekly agent check (%s):\n\n%s\n\nSee agents/RUNBOOK.md.' "$(date -u +%F)" "$(cat findings.md)")"
+            if [ -n "$num" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/$num" -f body="$body" >/dev/null
+            else gh api -X POST "repos/${{ github.repository }}/issues" -f title="$title" -f body="$body" -f 'assignees[]=unowho13' >/dev/null; fi
+          elif [ -n "$num" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/$num" -f state=closed >/dev/null
+          fi

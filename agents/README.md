@@ -23,7 +23,7 @@ The build fails if instructions plus pack go over `knowledge.budgetTokens`. That
 | 2. Dev | CI publishes a new agent version to the dev Foundry project, runs the test questions and posts a scorecard (pass rate, cost per answer, response time) compared with prod. | Automatic |
 | 3. Hands-on test | The PR's preview site talks to the dev agent (own Turnstile widget, own daily cost cap). | Joel |
 | 4. Prod | After merge, the same version is published to prod, gated by the GitHub environment approval. | Joel approves |
-| 5. Rollback | Agent versions are immutable: point prod back at the previous version. | Joel |
+| 5. Rollback | Agent versions are immutable: run **Deploy chat** for prod with `ref` = the last good commit. Kill switch, alerts and incident steps: [RUNBOOK.md](RUNBOOK.md). | Joel |
 
 Status: stage 1 is live. The model comparison runs by hand in dev (Actions > **Agents eval** > Run workflow); it creates one eval agent per candidate model in the dev Foundry project and writes a scorecard per model plus a comparison table to the run summary. Stages 2 to 5 are wired up as the remaining Azure resources are created, each with Joel's approval.
 

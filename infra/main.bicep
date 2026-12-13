@@ -384,6 +384,81 @@ resource adminSecrets 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// ================= Alerts (email only; Joel, 2026-12-13: observability for a production-grade agent) =================
+// Two metric alerts on the agent's Application Insights, about $0.10 a month each. They notify; the hard stops
+// (daily/monthly caps, kill switch, dead-man switch) live in the endpoint's code.
+param alertFailedPer15Min int = 5
+param alertRequestsPerHour int = 300
+
+resource alertGroup 'Microsoft.Insights/actionGroups@2023-01-01' = {
+  name: 'ag-agents-${env}'
+  location: 'global'
+  tags: tags
+  properties: {
+    groupShortName: 'agents${env}'
+    enabled: true
+    emailReceivers: [for (e, i) in budgetEmails: { name: 'email${i}', emailAddress: e, useCommonAlertSchema: true }]
+  }
+}
+
+resource alertErrors 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-agents-${env}-errors'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'Chat endpoint: more than ${alertFailedPer15Min} failed requests in 15 minutes. See agents/RUNBOOK.md.'
+    severity: 2
+    enabled: true
+    scopes: [appInsightsId]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'failed'
+          criterionType: 'StaticThresholdCriterion'
+          metricNamespace: 'microsoft.insights/components'
+          metricName: 'requests/failed'
+          operator: 'GreaterThan'
+          threshold: alertFailedPer15Min
+          timeAggregation: 'Count'
+        }
+      ]
+    }
+    actions: [{ actionGroupId: alertGroup.id }]
+  }
+}
+
+resource alertSpike 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-agents-${env}-traffic-spike'
+  location: 'global'
+  tags: tags
+  properties: {
+    description: 'Chat endpoint: more than ${alertRequestsPerHour} requests in an hour (possible abuse; the daily cap still limits cost). See agents/RUNBOOK.md.'
+    severity: 3
+    enabled: true
+    scopes: [appInsightsId]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT1H'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'requests'
+          criterionType: 'StaticThresholdCriterion'
+          metricNamespace: 'microsoft.insights/components'
+          metricName: 'requests/count'
+          operator: 'GreaterThan'
+          threshold: alertRequestsPerHour
+          timeAggregation: 'Count'
+        }
+      ]
+    }
+    actions: [{ actionGroupId: alertGroup.id }]
+  }
+}
+
 // ================= Budget (alerts only) =================
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
   name: 'budget-agents-${env}-${budgetAmount}usd'
