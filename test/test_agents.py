@@ -362,3 +362,10 @@ class TidyTests(unittest.TestCase):
         self.assertIn("_blockedByOutputGuard", g.apply(raw))
         ok = '{"answer": "Calculator results are planning estimates.", "links": []}'
         self.assertNotIn("_blockedByOutputGuard", g.apply(ok))
+
+    def test_contact_handoff(self):
+        import scenario as sn
+        r = sn.handoff("What's Joel's email?", {"answer": "I can't share personal details.", "links": [], "needs_human": False})
+        self.assertTrue(r["needs_human"]); self.assertIn(sn.CONTACT_URL, r["links"]); self.assertIn("contact form", r["answer"])
+        same = {"answer": "How is ROI calculated?", "links": []}
+        self.assertEqual(sn.handoff("How is ROI calculated?", dict(same)), same)
