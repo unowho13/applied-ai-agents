@@ -49,7 +49,8 @@ jobs:
                   time.sleep(60)
               if status not in ("ok", "paused"):
                   lines.append(f"- {agent} (prod): health check failed twice: `{body}`")
-          print("\n".join(lines))
+          if lines:
+              print("\n".join(lines))
           PY
           cat findings.md
       - name: Open, update or close the issue

@@ -39,7 +39,8 @@ jobs:
                   if days <= 60:
                       lines.append(f"- {agent} ({env}): `{dep}` {life['version']} retires {life['retires']}, in {days} days. "
                                    "Test the cheapest suitable replacement in dev (Agents eval), then promote it.")
-          print("\n".join(sorted(set(lines))))
+          if lines:
+              print("\n".join(sorted(set(lines))))
           PY
           cat findings.md
       - name: Open, update or close the issue
