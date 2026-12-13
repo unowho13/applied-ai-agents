@@ -194,7 +194,7 @@ _BARE_URL = re.compile(r"\s*(?:at|on|see)?\s*https?://\S+", re.I)
 def tidy(answer):
     """Makes a reply easy to scan whatever the model did: drops bare URLs from the text (the links field covers
     them) and, when a long answer has no line breaks, splits it into paragraphs of two sentences."""
-    original = str(answer or "")
+    original = str(answer or "").replace("\\n", "\n")  # a model sometimes double-escapes line breaks
     text = _BARE_URL.sub("", original).strip()
     text = re.sub(r"\s+([.,;:])", r"\1", text)
     if text != original.strip() and text and text[-1] not in ".!?)*":
