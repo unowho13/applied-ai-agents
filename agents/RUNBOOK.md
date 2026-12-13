@@ -9,7 +9,7 @@ Joel's approval in GitHub (Review deployments). On a phone, approve from a deskt
 | Situation | First move | Where |
 |---|---|---|
 | Wrong, harmful or embarrassing answers | Turn prod off with the kill switch | Actions > **Kill switch** > env `prod`, enabled `false` |
-| A deploy made answers worse | Roll back to the last good commit | Actions > **Deploy chat** > env `prod`, ref = last good SHA |
+| A deploy made answers worse | Roll back to the last good commit | Actions > **Deploy chat** > env `prod`, ref = last good full SHA |
 | "Errors on the chat endpoint" alert | Check the logs, then roll back or turn off | App Insights > Failures; this page, "Errors" |
 | "Traffic spike" alert | Usually abuse. The daily cap already limits cost | This page, "Traffic spike" |
 | Azure budget email | Check the cost line in recent eval runs and `chat_metrics` | This page, "Cost" |
@@ -19,7 +19,7 @@ Joel's approval in GitHub (Review deployments). On a phone, approve from a deskt
 ## Kill switch (seconds to minutes)
 
 - **GitHub:** Actions > **Kill switch** > Run workflow > env `prod`, enabled `false` > approve. The endpoint
-  answers "The site assistant is paused right now" until you run it again with `true`. A deploy does not turn it back on.
+  answers "The site assistant is paused right now" until you run it again with `true`. A code deploy does not turn it back on, but an **Infra (Bicep)** apply does (Bicep rewrites the app settings): while paused, run the kill switch again after any infra apply. Tested in dev 2026-12-13.
 - **If GitHub is down:** Azure portal > `func-agents-prod-eus2-001` > Settings > Environment variables >
   `AGENTS_ENABLED` = `false` > Apply. Turn it back on the same way.
 - **Harder stop:** Function app > Overview > **Stop**. Visitors see "couldn't reach the assistant".
@@ -29,11 +29,11 @@ Joel's approval in GitHub (Review deployments). On a phone, approve from a deskt
 Agent versions in Foundry are immutable, and every deploy records the commit it came from at the top of
 the run summary ("Deploying site-assistant to prod from commit ...").
 
-1. Actions > **Deploy chat** > open the last prod run that was good > copy its commit SHA from the summary.
+1. Actions > **Deploy chat** > open the last prod run that was good > copy its **full 40-character** commit SHA from the summary (a short SHA fails at checkout).
 2. Run workflow > env `prod`, ref = that SHA > approve. This republishes that commit's instructions and
    endpoint code as a new agent version, with the site content as it is now.
 3. Ask the chat 2-3 questions on applied-ai-center.com.
-4. Fix forward in a PR. The next normal prod deploy (ref blank) brings back main.
+4. Fix forward in a PR. The next normal prod deploy (ref blank) brings back main. (Rollback tested in dev 2026-12-13: about 4 minutes.)
 
 If the site widget itself is broken, revert the ROICalculator PR on GitHub (Revert button). Merging the
 revert redeploys the site in about 2 minutes.

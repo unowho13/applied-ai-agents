@@ -22,7 +22,7 @@ on:
         options: [dev, prod]
         default: dev
       ref:
-        description: "Rollback: commit SHA or tag to deploy instead of main's latest (blank = latest). See agents/RUNBOOK.md."
+        description: "Rollback: full 40-character commit SHA or a tag to deploy instead of main's latest (blank = latest). See agents/RUNBOOK.md."
         default: ""
 
 permissions:
