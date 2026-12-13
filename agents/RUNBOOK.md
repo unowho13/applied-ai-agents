@@ -48,6 +48,14 @@ revert redeploys the site in about 2 minutes.
 - Quota (429 from the model): prod has 100K tokens per minute, about 2 questions a minute at ~38K tokens
   each. Raise `modelCapacityK` in `infra/prod.bicepparam` and run **Infra (Bicep)** what-if, then apply.
 
+## Health check
+
+`GET https://<function host>/api/health` answers `{"status": "ok" | "paused" | "fail", "checks": {...}}`: are the
+settings there, is the Key Vault secret resolved, can it reach storage and the agent. No model call, no cost.
+- **Every Deploy chat run** ends with it and fails if the endpoint can't answer.
+- **Uptime check** (hourly workflow) calls prod; two failures in a row open the issue "Agent endpoint is down".
+- `"missing": [...]` lists absent settings: almost always an infra apply wiped them. Run **Deploy chat** for that env.
+
 ## Traffic spike
 
 The per-chat (10), per-IP (30 a day) and daily dollar caps ($0.25 prod) stop the cost. Check

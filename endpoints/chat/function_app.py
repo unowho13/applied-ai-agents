@@ -157,6 +157,28 @@ def chat(req: func.HttpRequest) -> func.HttpResponse:
                              headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
+def _probe_table():
+    if "store" not in _cache:
+        _cache["store"] = TableStore(os.environ["TABLE_ENDPOINT"])
+    _cache["store"].get("spend", "health", "probe")
+
+
+def _probe_agent():
+    from azure.ai.projects import AIProjectClient
+    project = AIProjectClient(endpoint=os.environ["PROJECT_ENDPOINT"], credential=_credential())
+    get = getattr(project.agents, "get", None)
+    if get is None:
+        return "skipped"  # SDK without agents.get: don't block deploys on it
+    get(agent_name=os.environ["AGENT_NAME"])
+
+
 @app.route(route="health", methods=["GET"])
 def health(req: func.HttpRequest) -> func.HttpResponse:
-    return func.HttpResponse("ok", status_code=200)
+    now = time.time()
+    hit = _cache.get("health")
+    if not hit or now - hit[0] > 60:  # at most one real check a minute per instance
+        hit = (now, chat_core.health_checks(os.environ, _probe_table, _probe_agent))
+        _cache["health"] = hit
+    body = hit[1]
+    return func.HttpResponse(json.dumps(body), status_code=200 if body["status"] != "fail" else 503,
+                             mimetype="application/json", headers={"Cache-Control": "no-store"})

@@ -153,3 +153,23 @@ jobs:
             done
           fi
           echo "Deployed. Dead-man switch checked in: $(date -u +%F)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test (health check after deploy)
+        if: steps.cfg.outputs.skip == 'false'
+        env:
+          C: ${{ toJSON(steps.cfg.outputs) }}
+        run: |
+          # The app restarts after a settings change, so retry for up to 4 minutes. Fails the run if the
+          # endpoint can't answer (missing settings, Key Vault, storage or agent). No model call, no cost.
+          o() { echo "$C" | python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
+          HOST=$(az functionapp show -g "$(o rg)" -n "$(o app)" --query properties.defaultHostName -o tsv)
+          for i in $(seq 1 16); do
+            BODY=$(curl -s --max-time 30 "https://$HOST/api/health" || true)
+            STATUS=$(echo "$BODY" | python3 -c "import json,sys; print(json.load(sys.stdin).get('status',''))" 2>/dev/null || true)
+            if [ "$STATUS" = "ok" ] || [ "$STATUS" = "paused" ]; then
+              echo "Health check: $STATUS" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Health check failed after deploy: $BODY"
+          echo "Health check FAILED: $BODY" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
