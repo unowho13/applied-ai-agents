@@ -14,9 +14,13 @@ Nothing the visitor typed or sent is logged (scenario context included).
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 
 import scenario
+
+# Display names for platform/model ids, written from the site's pricing.json at deploy (never from visitors).
+NAMES = scenario.names_from_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "names.json"))
 
 FIELDS = {"question", "chatId", "turnstileToken", "context"}
 CHAT_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -58,7 +62,7 @@ def parse_request(content_type, body, max_bytes, max_chars):
     ctx = None
     if data.get("context") is not None:
         try:
-            ctx = scenario.validate(data["context"])
+            ctx = scenario.validate(data["context"], NAMES)
         except scenario.BadContext:
             raise Reject(400, "bad_context")
     return q.strip(), chat, token, ctx

@@ -8,6 +8,7 @@ Used by the chat endpoint and by the scorecard, so evals see exactly what visito
 """
 import json
 import math
+import os
 import re
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9.\-]{0,47}$")
@@ -17,9 +18,13 @@ MAX_ABS = 1e10
 ROI_CURRENT = ("monthlyAI", "monthlyCost", "monthlyValue", "build", "npv", "npvRisk", "roi", "paybackMonths",
                "horizonMonths", "interactionsPerMonth")
 ROI_ALT = ("monthlyAI", "monthlyCost", "monthlySavings", "npv", "roi", "paybackMonths")
+ROI_VOLUME = ("volumeChangePct", "interactionsPerMonth", "monthlyAI", "monthlyCost", "monthlyValue", "npv", "roi",
+              "paybackMonths")
+VOLUME_STEPS = {-50, 50, 100}
+MAX_ALTERNATIVES = 6
 PROJECT_CURRENT = ("hours", "blendedRate", "buildCost", "costLow", "costHigh", "weeks", "weeklyCost", "teamSize", "fte")
 PROJECT_ALT = ("weeks", "weeklyCost", "buildCost")
-ALT_KINDS = {"roi": {"recommended_model", "cheapest_platform"}, "project": {"full_time_team"}}
+ALT_KINDS = {"roi": {"recommended_model", "cheapest_platform", "volume_change"}, "project": {"full_time_team"}}
 
 NOTE = ("Please check figures against the calculator on this page, which has the exact results.")
 
@@ -48,8 +53,37 @@ def _numbers(d, keys, where):
     return {k: _num(d[k], f"{where}.{k}", nullable=(k == "paybackMonths")) for k in keys if k in d}
 
 
-def validate(ctx):
-    """Returns a clean copy of the context, or raises BadContext. Unknown keys, text or odd values are refused."""
+def load_names(pricing):
+    """Display names for platform and model ids, from the site's pricing.json (never from the visitor)."""
+    names = {"copilot-credits": "Copilot Credits", "none": "no model"}
+    for key in ("platforms", "models", "imageModels", "voiceModels"):
+        for x in pricing.get(key, []) or []:
+            if isinstance(x, dict) and x.get("id") and x.get("name"):
+                names[x["id"]] = x["name"]
+    return names
+
+
+def names_from_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def names_from_site(site_root=None):
+    root = site_root or os.environ.get("SITE_ROOT", "site-src")
+    try:
+        with open(os.path.join(root, "site", "pricing.json"), encoding="utf-8") as f:
+            return load_names(json.load(f))
+    except (OSError, ValueError):
+        return {}
+
+
+def validate(ctx, names=None):
+    """Returns a clean copy of the context, or raises BadContext. Unknown keys, text or odd values are refused.
+    names (id -> display name, from our own pricing data) adds platformName/modelName so replies use real names."""
+    names = names or {}
     if not isinstance(ctx, dict):
         raise BadContext("context")
     page = ctx.get("page")
@@ -67,6 +101,8 @@ def validate(ctx):
     if page == "roi":
         out["platform"] = _slug(ctx.get("platform"), "platform")
         out["model"] = _slug(ctx.get("model"), "model")
+        out["platformName"] = names.get(out["platform"], out["platform"])
+        out["modelName"] = names.get(out["model"], out["model"])
         if ctx.get("mode") not in ("time", "outcome"):
             raise BadContext("mode")
         out["mode"] = ctx["mode"]
@@ -75,17 +111,25 @@ def validate(ctx):
         raise BadContext("actions")
     out["actions" if page == "roi" else "buildTypes"] = list(lst)
     alts = ctx.get("alternatives", [])
-    if not isinstance(alts, list) or len(alts) > 3:
+    if not isinstance(alts, list) or len(alts) > MAX_ALTERNATIVES:
         raise BadContext("alternatives")
     clean = []
     for i, a in enumerate(alts):
         if not isinstance(a, dict) or a.get("kind") not in ALT_KINDS[page]:
             raise BadContext(f"alternatives[{i}]")
-        extra = {"kind", "platform", "model"} if page == "roi" else {"kind"}
         c = {"kind": a["kind"]}
+        if a["kind"] == "volume_change":
+            c |= _numbers({k: v for k, v in a.items() if k != "kind"}, ROI_VOLUME, f"alternatives[{i}]")
+            if c.get("volumeChangePct") not in VOLUME_STEPS:
+                raise BadContext(f"alternatives[{i}].volumeChangePct")
+            clean.append(c)
+            continue
+        extra = {"kind", "platform", "model"} if page == "roi" else {"kind"}
         if page == "roi":
             c["platform"] = _slug(a.get("platform"), "alternatives.platform")
             c["model"] = _slug(a.get("model"), "alternatives.model")
+            c["platformName"] = names.get(c["platform"], c["platform"])
+            c["modelName"] = names.get(c["model"], c["model"])
         c |= _numbers({k: v for k, v in a.items() if k not in extra}, alt_keys, f"alternatives[{i}]")
         clean.append(c)
     out["alternatives"] = clean
