@@ -1,0 +1,43 @@
+# Kill switch: turn an environment's chat endpoint off (every agent replies "paused") or back on, without a
+# redeploy. Sets the AGENTS_ENABLED app setting through the same GitHub OIDC identity as deploys; prod waits
+# for the agents-prod reviewer. Fastest path if GitHub is down: see agents/RUNBOOK.md (portal steps).
+name: Kill switch
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev, prod]
+        default: prod
+      enabled:
+        description: Answer questions? (false = off)
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    environment: agents-${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Set AGENTS_ENABLED
+        env:
+          ENV: ${{ inputs.env }}
+          ENABLED: ${{ inputs.enabled }}
+        run: |
+          set -euo pipefail
+          read -r app rg < <(python3 -c "import json,sys; d=json.load(open('agents/site-assistant/agent.json'))['environments'][sys.argv[1]]; print(d['functionApp'], d['resourceGroup'])" "$ENV")
+          az functionapp config appsettings set -g "$rg" -n "$app" --output none --settings "AGENTS_ENABLED=$ENABLED"
+          echo "Set AGENTS_ENABLED=$ENABLED on $app ($ENV)." | tee -a "$GITHUB_STEP_SUMMARY"

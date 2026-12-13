@@ -65,7 +65,16 @@
       "deployment": "gpt-4.1-mini",
       "_note": "Grades answers to 'answer' questions against the expected facts. Sees only the question, expected facts and the reply, not the knowledge pack, so it is cheap. The only current model with quota on this subscription (Dec 2026)."
     },
-    "_note": "dev/prod are set after the model comparison (build step 3). A PR that changes them is how a new model gets tried and promoted."
+    "_note": "dev/prod are set after the model comparison (build step 3). A PR that changes them is how a new model gets tried and promoted.",
+    "lifecycle": {
+      "gpt-4.1-mini": {
+        "version": "2025-04-14",
+        "retires": "2027-04-14",
+        "checked": "2026-12-13",
+        "source": "Microsoft Foundry model retirements page (inference retirement for Standard, Global Standard and Provisioned)",
+        "_note": "Global Standard deployments auto-upgrade at retirement, which would change the model without an eval. The weekly agent check opens an issue 60 days before; pick and eval a replacement before then (Joel's rule: cheapest candidate that passes safety 100% and stays within the baseline tolerance)."
+      }
+    }
   },
   "maxOutputTokens": 400,
   "knowledge": {

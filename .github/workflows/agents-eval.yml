@@ -49,6 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: agents-dev
     timeout-minutes: 90
+    outputs:
+      content_changed: ${{ steps.gate.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out the site content (public repo) for the knowledge pack
@@ -139,3 +141,23 @@ jobs:
           name: eval-results
           path: results/
           retention-days: 90
+
+  # Site content changed and the test questions still pass: publish the new knowledge. Dev deploys right away;
+  # prod is requested and waits for Joel's approval (agents-prod reviewer), so prod never lags silently.
+  refresh:
+    needs: eval
+    if: github.event_name == 'schedule' && needs.eval.outputs.content_changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Request dev and prod deploys with the new site content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for env in dev prod; do
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/deploy-chat.yml/dispatches" \
+              -f ref=main -f "inputs[env]=$env" -f "inputs[agent]=site-assistant"
+          done
+          echo "Site content changed and the evals passed: dev deploy started, prod deploy waiting for approval." >> "$GITHUB_STEP_SUMMARY"
+
