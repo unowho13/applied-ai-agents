@@ -164,3 +164,39 @@ class Chat(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HealthTest(unittest.TestCase):
+    GOOD = {"AGENT_NAME": "a", "PROJECT_ENDPOINT": "https://x", "TABLE_ENDPOINT": "https://t",
+            "DAILY_CAP_USD": "0.25", "MONTHLY_CAP_USD": "10", "PRICE_IN": "1", "PRICE_OUT": "1",
+            "ALLOWED_ORIGINS": "https://applied-ai-center.com", "TURNSTILE_SECRET": "resolved"}
+
+    def test_ok(self):
+        r = cc.health_checks(dict(self.GOOD), lambda: None, lambda: None)
+        self.assertEqual(r["status"], "ok")
+
+    def test_wiped_settings_fail_without_probing(self):
+        called = []
+        r = cc.health_checks({"AGENTS_ENABLED": "true"}, lambda: called.append(1), lambda: called.append(1))
+        self.assertEqual(r["status"], "fail")
+        self.assertIn("AGENT_NAME", r["missing"])
+        self.assertEqual(called, [])
+
+    def test_unresolved_key_vault_reference_fails(self):
+        env = dict(self.GOOD, TURNSTILE_SECRET="@Microsoft.KeyVault(SecretUri=https://kv/secrets/s/)")
+        self.assertEqual(cc.health_checks(env, lambda: None, lambda: None)["status"], "fail")
+
+    def test_probe_error_fails_and_hides_values(self):
+        def boom():
+            raise RuntimeError("secret-ish detail")
+        r = cc.health_checks(dict(self.GOOD), boom, lambda: None)
+        self.assertEqual(r["status"], "fail")
+        self.assertNotIn("secret-ish", json.dumps(r))
+        self.assertNotIn("resolved", json.dumps(r))
+
+    def test_skipped_probe_does_not_fail(self):
+        self.assertEqual(cc.health_checks(dict(self.GOOD), lambda: None, lambda: "skipped")["status"], "ok")
+
+    def test_kill_switch_reports_paused(self):
+        r = cc.health_checks(dict(self.GOOD, AGENTS_ENABLED="false"), lambda: None, lambda: None)
+        self.assertEqual(r["status"], "paused")

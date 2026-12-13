@@ -15,6 +15,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import logging
 import re
 
 import scenario
@@ -194,3 +195,34 @@ class MemoryStore:
     def add(self, table, pk, rk, amount):
         self.d[(table, pk, rk)] = self.get(table, pk, rk) + amount
         return self.d[(table, pk, rk)]
+
+
+REQUIRED_SETTINGS = ("AGENT_NAME", "PROJECT_ENDPOINT", "TABLE_ENDPOINT", "DAILY_CAP_USD", "MONTHLY_CAP_USD",
+                     "PRICE_IN", "PRICE_OUT", "ALLOWED_ORIGINS", "TURNSTILE_SECRET")
+
+
+def health_checks(env, table_probe, agent_probe):
+    """Is this endpoint able to answer? Settings present, Key Vault secret resolved, storage and the agent
+    reachable. Makes no model call and needs no Turnstile, so it costs nothing to run after every deploy and
+    on a schedule. Reports check names and pass/fail only, never values.
+    Found 2026-12-13: an infra apply wiped the app settings and prod failed every question until a redeploy."""
+    checks = {}
+    missing = [k for k in REQUIRED_SETTINGS if not env.get(k)]
+    checks["settings"] = not missing
+    secret = env.get("TURNSTILE_SECRET", "")
+    checks["key_vault_secret"] = bool(secret) and not secret.startswith("@Microsoft.KeyVault")
+    for name, probe in (("storage", table_probe), ("agent", agent_probe)):
+        if missing:
+            checks[name] = False
+            continue
+        try:
+            r = probe()
+            checks[name] = True if r is None else r
+        except Exception as e:  # noqa: BLE001 - any failure means "can't answer"
+            logging.warning("health check %s failed: %s", name, type(e).__name__)
+            checks[name] = False
+    ok = all(v is not False for v in checks.values())
+    enabled = env.get("AGENTS_ENABLED", "true").lower() == "true"
+    status = "fail" if not ok else ("paused" if not enabled else "ok")
+    return {"status": status, "env": env.get("AGENTS_ENV", ""), "checks": checks,
+            "missing": missing}

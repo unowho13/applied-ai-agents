@@ -1,0 +1,67 @@
+# Uptime check (Joel, 2026-12-13): every hour, ask each prod agent endpoint's /api/health whether it can
+# answer (settings, Key Vault secret, storage, agent). Free: no Azure sign-in, no model call.
+# Two failures in a row open one GitHub issue assigned to Joel (one blip doesn't); a pass closes it.
+# Why: on 2026-12-13 an infra apply wiped prod's app settings and the chat failed every question for about
+# an hour, and nothing noticed until a person tried it.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check prod endpoints
+        run: |
+          python3 - > findings.md <<'PY'
+          import glob, json, time, urllib.request
+          lines = []
+          for path in sorted(glob.glob("agents/*/agent.json")):
+              agent = path.split("/")[1]
+              host = json.load(open(path))["environments"].get("prod", {}).get("functionHost")
+              if not host:
+                  continue
+              status, body = "", ""
+              for attempt in range(2):  # two tries, 60 s apart: one blip is not an outage
+                  try:
+                      with urllib.request.urlopen(f"https://{host}/api/health", timeout=30) as r:
+                          body = r.read().decode()[:500]
+                  except urllib.error.HTTPError as e:
+                      body = e.read().decode()[:500]
+                  except Exception as e:  # noqa: BLE001
+                      body = type(e).__name__
+                  try:
+                      status = json.loads(body).get("status", "")
+                  except ValueError:
+                      status = ""
+                  if status in ("ok", "paused"):
+                      break
+                  time.sleep(60)
+              if status not in ("ok", "paused"):
+                  lines.append(f"- {agent} (prod): health check failed twice: `{body}`")
+          print("\n".join(lines))
+          PY
+          cat findings.md
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Agent endpoint is down"
+          num=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq ".[] | select(.title==\"$title\") | .number" | head -1)
+          if [ -s findings.md ]; then
+            body="$(printf 'Found by the hourly uptime check (%s UTC):\n\n%s\n\nFirst step: run **Deploy chat** for prod (an infra apply wipes the app settings). See agents/RUNBOOK.md.' "$(date -u '+%F %H:%M')" "$(cat findings.md)")"
+            if [ -n "$num" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/$num" -f body="$body" >/dev/null
+            else gh api -X POST "repos/${{ github.repository }}/issues" -f title="$title" -f body="$body" -f 'assignees[]=unowho13' >/dev/null; fi
+            exit 1
+          elif [ -n "$num" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/$num" -f state=closed >/dev/null
+          fi
