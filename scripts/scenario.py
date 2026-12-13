@@ -199,8 +199,26 @@ def tidy(answer):
     text = re.sub(r"\s+([.,;:])", r"\1", text)
     if text != original.strip() and text and text[-1] not in ".!?)*":
         text += "."
+    text = emphasize(text)
     if "\n" in text or len(text.split()) <= 45:
         return text
     sentences = _SENTENCE_END.split(text)
     return "\n\n".join(" ".join(sentences[i:i + 2]) for i in range(0, len(sentences), 2))
+
+
+_NEW_VALUE = re.compile(r"\bto (?:about |roughly |around )?(\$[\d,]+(?:\.\d+)?[KkMm]?|[\d,]+(?:\.\d+)?%?(?: (?:months?|weeks?))?)(?=[\s.,;)]|$)")
+
+
+def emphasize(text, limit=4):
+    """If the model used no bold, bold the new value in each "from X to Y" (the figures a visitor came for)."""
+    if "**" in text or "from" not in text:
+        return text
+    count = 0
+    def bold(m):
+        nonlocal count
+        if count >= limit:
+            return m.group(0)
+        count += 1
+        return m.group(0).replace(m.group(1), f"**{m.group(1)}**", 1)
+    return _NEW_VALUE.sub(bold, text)
 
