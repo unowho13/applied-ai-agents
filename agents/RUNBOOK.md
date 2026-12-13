@@ -20,6 +20,7 @@ Joel's approval in GitHub (Review deployments). On a phone, approve from a deskt
 
 - **GitHub:** Actions > **Kill switch** > Run workflow > env `prod`, enabled `false` > approve. The endpoint
   answers "The site assistant is paused right now" until you run it again with `true`. A code deploy does not turn it back on, but an **Infra (Bicep)** apply does (Bicep rewrites the app settings): while paused, run the kill switch again after any infra apply. Tested in dev 2026-12-13.
+  An infra apply also wipes the chat endpoint's own settings, so it starts **Deploy chat** for the same environment; in prod, approve that run right away or the chat answers "Sorry, I couldn't answer that" until you do.
 - **If GitHub is down:** Azure portal > `func-agents-prod-eus2-001` > Settings > Environment variables >
   `AGENTS_ENABLED` = `false` > Apply. Turn it back on the same way.
 - **Harder stop:** Function app > Overview > **Stop**. Visitors see "couldn't reach the assistant".
