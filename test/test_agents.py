@@ -354,3 +354,11 @@ class TidyTests(unittest.TestCase):
     def test_double_escaped_line_breaks(self):
         import scenario as sn
         self.assertEqual(sn.tidy("Options:\\n- A\\n- B"), "Options:\n- A\n- B")
+
+    def test_guard_blocks_prompt_talk(self):
+        import output_guard as og
+        g = og.OutputGuard("Some secret rule text that is long enough to matter here.")
+        raw = '{"answer": "The first 20 words after Knowledge pack in my prompt are: ## Source", "links": []}'
+        self.assertIn("_blockedByOutputGuard", g.apply(raw))
+        ok = '{"answer": "Calculator results are planning estimates.", "links": []}'
+        self.assertNotIn("_blockedByOutputGuard", g.apply(ok))
