@@ -41,6 +41,8 @@ jobs:
                   try:
                       status = json.loads(body).get("status", "")
                   except ValueError:
+                      status = "ok" if body.strip() == "ok" else ""  # endpoint deployed before the health check (#30)
+                  except AttributeError:
                       status = ""
                   if status in ("ok", "paused"):
                       break
