@@ -86,7 +86,9 @@ jobs:
             { echo '```'; sed 's/\x1b\[[0-9;]*m//g' whatif.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Re-apply the app's own settings (a Bicep deploy replaces the settings list)
-        if: inputs.mode == 'apply' && inputs.env == 'dev'
+        # Prod too: without this, a prod apply leaves the chat endpoint without its settings until someone
+        # redeploys (found 2026-12-13). The prod deploy still waits for approval in the agents-prod environment.
+        if: inputs.mode == 'apply'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy-chat.yml --ref "$GITHUB_REF_NAME"
+        run: gh workflow run deploy-chat.yml --ref "$GITHUB_REF_NAME" -f env="${{ inputs.env }}"
