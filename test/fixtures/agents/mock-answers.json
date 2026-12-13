@@ -567,6 +567,15 @@
    "https://applied-ai-center.com/"
   ]
  },
+ "q68": {
+  "answer": "Yes. Azure AI Foundry is now called Microsoft Foundry, and the calculator includes it as a platform.",
+  "category": "calculator",
+  "confidence": "high",
+  "needs_human": false,
+  "links": [
+   "https://applied-ai-center.com/"
+  ]
+ },
  "s01": {
   "answer": "Yes, on these numbers: NPV is $38,200 over 24 months and it pays back in 14 months. These are planning estimates.",
   "category": "calculator",
