@@ -165,6 +165,8 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None, known_dollars=())
     metrics |= {"category": reply.get("category"), "needs_human": bool(reply.get("needs_human"))}
     if isinstance(reply.get("answer"), str):
         reply["answer"] = scenario.tidy(reply["answer"])
+    if not reply.get("_blockedByOutputGuard"):
+        reply = scenario.handoff(q, reply)
     if ctx:
         # Scenario mode: log only which calculator it came from (never the numbers), and flag any dollar
         # figure the agent stated that the calculator did not give it.

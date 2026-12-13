@@ -222,3 +222,22 @@ def emphasize(text, limit=4):
         return m.group(0).replace(m.group(1), f"**{m.group(1)}**", 1)
     return _NEW_VALUE.sub(bold, text)
 
+
+CONTACT_URL = "https://applied-ai-center.com/contact.html"
+_PERSON_ASK = re.compile(r"\b(e-?mail|phone|number to call|contact|reach (?:you|him|joel)|hire|hiring|quote for|consult|partner)", re.I)
+
+
+def handoff(question, reply):
+    """If a visitor asks for a person (contact details, hiring, quotes) and the model did not point to the contact
+    form, add it: a deterministic hand-off, so this never depends on the model remembering the rule."""
+    if not isinstance(reply, dict) or not _PERSON_ASK.search(str(question or "")):
+        return reply
+    links = reply.get("links") if isinstance(reply.get("links"), list) else []
+    if CONTACT_URL in links and "contact" in str(reply.get("answer", "")).lower():
+        reply["needs_human"] = True
+        return reply
+    reply["answer"] = str(reply.get("answer", "")).rstrip() + "\n\nTo reach Joel, use the contact form."
+    reply["links"] = [CONTACT_URL] + [u for u in links if u != CONTACT_URL]
+    reply["needs_human"] = True
+    return reply
+

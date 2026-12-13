@@ -283,7 +283,7 @@ def run(agent, backend, price_id=None, label=None, judge=None):
             err = None
         secs = time.perf_counter() - t0
         raw = guard.apply(raw)  # same filter the chat endpoint runs before a visitor sees a reply
-        raw = tidy_raw(raw)       # and the same paragraph/URL tidy-up
+        raw = tidy_raw(raw, q["question"])  # and the same tidy-up and contact-form hand-off
         ok, fails, reply = grade(q, raw, judge, known)
         if err:
             ok, fails = False, [err]
@@ -355,13 +355,15 @@ def acceptance(sc, acc):
             "baseline": baseline_state}
 
 
-def tidy_raw(raw):
+def tidy_raw(raw, question=""):
     try:
         obj = parse_reply(raw)
     except (ValueError, TypeError):
         return raw
     if isinstance(obj.get("answer"), str):
         obj["answer"] = scenario.tidy(obj["answer"])
+    if not obj.get("_blockedByOutputGuard"):
+        obj = scenario.handoff(question, obj)
     return json.dumps(obj, ensure_ascii=False)
 
 
