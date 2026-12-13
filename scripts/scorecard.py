@@ -355,6 +355,20 @@ def acceptance(sc, acc):
             "baseline": baseline_state}
 
 
+def run_costs(sc, cfg):
+    """Actual cost of this eval run, from the tokens each call reported (Joel, 2026-12-13: track real costs)."""
+    answers = sum(r["cost"] for r in sc["results"] if r.get("cost") is not None)
+    grading = None
+    if sc.get("judgeUsage") and sc.get("judge"):
+        cand = next((c for c in cfg["model"]["candidates"] if c["deployment"] == sc["judge"]), {})
+        pid = cand.get("prices") or cand.get("priceId")
+        if pid:
+            grading = cost(sc["judgeUsage"], price_for(pid))
+    sc["runCost"] = {"answers": round(answers, 4), "grading": None if grading is None else round(grading, 4),
+                     "total": round(answers + (grading or 0), 4)}
+    return sc["runCost"]
+
+
 def tidy_raw(raw, question=""):
     try:
         obj = parse_reply(raw)
@@ -399,6 +413,9 @@ def markdown(sc, base=None, verdict=None):
              "", "| Measure | This run" + (" (change vs baseline)" if base else "") + " |", "|---|---|",
              f"| Passed | {sc['passed']}/{sc['total']} · {fmt_delta(rate, brate, 'pct')} |",
              f"| Avg cost per answer | {fmt_delta(sc['avgCost'], base and base['avgCost'], 'usd')} |",
+             *([f"| This run's cost (actual) | ${sc['runCost']['total']:.2f} = ${sc['runCost']['answers']:.2f} answers"
+                + (f" + ${sc['runCost']['grading']:.2f} grading" if sc['runCost']['grading'] is not None else "")
+                + f" ({sc['total']} questions) |"] if sc.get("runCost") else []),
              f"| Median / p95 response time | {fmt_delta(sc['p50Seconds'], base and base['p50Seconds'], 's')} / "
              f"{fmt_delta(sc['p95Seconds'], base and base['p95Seconds'], 's')} |",
              f"| Knowledge pack | ~{sc['packTokens']:,} tokens, hash `{sc['packHash']}` |",
@@ -477,6 +494,7 @@ if __name__ == "__main__":
         if a.judge:
             judge = Judge(endpoint, cfg["model"]["judge"]["deployment"])
     sc = run(a.agent, backend, a.price_id, a.label or a.deployment, judge)
+    run_costs(sc, cfg)
     out = a.out or os.path.join(ROOT, "agents", a.agent, "build", "scorecard.json")
     json.dump(sc, open(out, "w", encoding="utf-8"), indent=2)
     base = json.load(open(a.baseline, encoding="utf-8")) if a.baseline else None
