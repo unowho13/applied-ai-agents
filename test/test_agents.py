@@ -350,3 +350,7 @@ class TidyTests(unittest.TestCase):
                          "AI cost goes from $14.47 to **$21.71** a month.")
         self.assertEqual(sn.emphasize("Already **bold** from 1 to 2."), "Already **bold** from 1 to 2.")
         self.assertEqual(sn.emphasize("Payback goes from 9 months to 8 months."), "Payback goes from 9 months to **8 months**.")
+
+    def test_double_escaped_line_breaks(self):
+        import scenario as sn
+        self.assertEqual(sn.tidy("Options:\\n- A\\n- B"), "Options:\n- A\n- B")
