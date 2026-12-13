@@ -28,3 +28,11 @@ Actions > Infra (Bicep) > Run workflow > pick env and mode. Always run **what-if
 ## Prod specifics
 - `prod.bicepparam` sets `createDeployIdentity = true`: Bicep creates `id-github-agents-prod` and its federated credential for GitHub environment `agents-prod`. Its client ID is in the apply outputs (`deployClientId`); put it in the `agents-prod` environment as `AZURE_CLIENT_ID`.
 - Prod deploys are manual: Actions > Deploy chat > Run workflow > env `prod`. They wait for the `agents-prod` reviewer.
+
+## Subscription guardrails (`subscription/guardrails.bicep`)
+One-time, subscription-wide cost guardrails: a $25/month budget for the whole subscription (alerts only), allowed regions (East US, East US 2, Central US, plus global), and a block list of expensive resource types (VMs, AKS, container instances, Batch, Databricks, firewalls and so on).
+
+- Deployed **by hand by the subscription Owner** in Cloud Shell, never by a workflow. The GitHub identities stay limited to one resource group on purpose.
+- Steps: upload the file to Cloud Shell, run the `what-if` command at the top of the file, read it, then run `create`.
+- To use a blocked type or a new region: edit the list, open a PR, and redeploy. Existing resources are never deleted by policy. Deny only applies to new creates and updates.
+- Limit: anyone signed in as the Owner can remove these. They stop mistakes and lower-privileged identities; phishing-resistant MFA on the Owner account is the real control.
