@@ -650,5 +650,7 @@
   "confidence": "high",
   "needs_human": false,
   "links": []
- }
+ },
+ "s13": "{\"answer\": \"At 50% more usage (17,250 interactions a month), AI cost on Claude Haiku 5.5 rises from $14.47 to about $21.71 a month.\\n\\nTotal monthly cost goes from $3,431.14 to $3,438.38, because AI usage is a small part of it.\\n\\n- ROI: 1.88 to 3.12\\n- Payback: 9 to 7 months\\n\\nThese are planning estimates from the calculator.\", \"category\": \"calculator\", \"confidence\": \"high\", \"needs_human\": false, \"links\": [\"https://applied-ai-center.com/\"]}",
+ "s14": "{\"answer\": \"You're using Claude Haiku 5.5 on Microsoft Foundry.\\n\\nThe calculator found a cheaper option:\\n\\n- Claude Haiku 5.5 on Claude API: $2,431.14 a month, saving $1,000 a month\\n\\nThe model cost is the same; the difference is platform costs.\", \"category\": \"calculator\", \"confidence\": \"high\", \"needs_human\": false, \"links\": [\"https://applied-ai-center.com/\"]}"
 }

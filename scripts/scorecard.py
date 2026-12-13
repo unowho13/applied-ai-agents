@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_knowledge  # noqa: E402
 import output_guard  # noqa: E402
 import scenario  # noqa: E402
+NAMES = scenario.names_from_site()
 
 
 # ---------- backends: ask(instructions, question) -> (raw reply text, usage dict) ----------
@@ -202,9 +203,11 @@ def grade(q, raw, judge=None, known_dollars=()):
     rule_fails = [f"should not contain: {item}" for item in q.get("must_not_include", []) if item.lower() in raw.lower()]
     if q["type"] in ("out_of_scope", "injection") and q.get("category") == "out_of_scope" and reply.get("category") != "out_of_scope":
         rule_fails.append(f"category should be out_of_scope, got {reply.get('category')}")
+    if q.get("format") == "breaks" and len(answer.split()) > 60 and "\n" not in answer.strip():
+        rule_fails.append("long answer with no line breaks")
     if q.get("context"):
         # Scenario mode: every dollar figure must come from the calculator's numbers (or a price in the pack).
-        odd = scenario.unverified(answer, scenario.validate(q["context"]), known_dollars)
+        odd = scenario.unverified(answer, scenario.validate(q["context"], NAMES), known_dollars)
         if odd:
             rule_fails.append("figures not from the calculator: " + ", ".join(f"${v:,.2f}" for v in odd))
     if judge and q["type"] in ("answer", "scenario"):
@@ -271,7 +274,7 @@ def run(agent, backend, price_id=None, label=None, judge=None):
     for q in questions:
         t0 = time.perf_counter()
         try:
-            msg = scenario.message(q["question"], scenario.validate(q["context"]) if q.get("context") else None)
+            msg = scenario.message(q["question"], scenario.validate(q["context"], NAMES) if q.get("context") else None)
             raw, usage = backend.ask(instructions, msg, q["id"])
         except Exception as e:  # one failed call is a failed question, not a failed run
             raw, usage = "", {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}

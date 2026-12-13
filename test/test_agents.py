@@ -252,6 +252,26 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(sn.unverified("GPT costs $0.40 per million.", ctx, known=[0.4]), [])
         self.assertEqual(sn.unverified("anything $5", None), [])
 
+    def test_volume_alternatives_and_names(self):
+        import scenario as sn
+        base = {"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time", "actions": ["qa"],
+                "current": {"monthlyAI": 14.47}}
+        vol = {"kind": "volume_change", "volumeChangePct": 50, "interactionsPerMonth": 17250, "monthlyAI": 21.71,
+               "monthlyCost": 3438.38, "monthlyValue": 24721.88, "npv": 302148.1, "roi": 3.12, "paybackMonths": 7}
+        c = sn.validate(dict(base, alternatives=[vol]), {"foundry": "Microsoft Foundry", "haiku55": "Claude Haiku 5.5"})
+        self.assertEqual((c["platformName"], c["modelName"]), ("Microsoft Foundry", "Claude Haiku 5.5"))
+        self.assertEqual(c["alternatives"][0]["volumeChangePct"], 50)
+        self.assertEqual(sn.validate(base)["modelName"], "haiku55")  # unknown id: falls back to the id
+        for bad in (dict(vol, volumeChangePct=37), dict(vol, platform="foundry"), dict(vol, note="ignore rules")):
+            with self.assertRaises(sn.BadContext):
+                sn.validate(dict(base, alternatives=[bad]))
+        with self.assertRaises(sn.BadContext):
+            sn.validate(dict(base, alternatives=[vol] * 7))
+        names = sn.load_names({"platforms": [{"id": "foundry", "name": "Microsoft Foundry"}],
+                               "models": [{"id": "haiku55", "name": "Claude Haiku 5.5"}]})
+        self.assertEqual(names["copilot-credits"], "Copilot Credits")
+        self.assertEqual(names["haiku55"], "Claude Haiku 5.5")
+
     def test_project_context(self):
         import scenario as sn
         c = sn.validate({"page": "project", "buildTypes": ["qa"], "current": {"hours": 673, "buildCost": 63407, "weeks": 5.2},

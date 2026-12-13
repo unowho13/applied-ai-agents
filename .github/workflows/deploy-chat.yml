@@ -101,6 +101,8 @@ jobs:
           mkdir -p dist
           cp endpoints/chat/function_app.py endpoints/chat/chat_core.py endpoints/chat/host.json endpoints/chat/requirements.txt dist/
           cp scripts/output_guard.py scripts/scenario.py dist/
+          python3 -c "import json,sys; sys.path.insert(0,'scripts'); import scenario; json.dump(scenario.names_from_site('site-src'), open('dist/names.json','w'))"
+          test -s dist/names.json
           cp "agents/$AGENT/instructions.md" dist/instructions.md
           # The built instructions (with the knowledge pack): scenario answers may quote the model prices in it.
           cp "agents/$AGENT/build/instructions.md" dist/knowledge.md
