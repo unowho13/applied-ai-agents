@@ -163,6 +163,8 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None, known_dollars=())
     except ValueError:
         return 200, dict(POLITE, _code="unparseable", _metrics=metrics)
     metrics |= {"category": reply.get("category"), "needs_human": bool(reply.get("needs_human"))}
+    if isinstance(reply.get("answer"), str):
+        reply["answer"] = scenario.tidy(reply["answer"])
     if ctx:
         # Scenario mode: log only which calculator it came from (never the numbers), and flag any dollar
         # figure the agent stated that the calculator did not give it.

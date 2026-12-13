@@ -185,3 +185,22 @@ def unverified(answer, ctx, known=()):
 def known_dollars(text):
     """Dollar figures that appear anywhere in a text, such as the built instructions with the knowledge pack."""
     return dollar_figures(text)
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"(*])")
+_BARE_URL = re.compile(r"\s*(?:at|on|see)?\s*https?://\S+", re.I)
+
+
+def tidy(answer):
+    """Makes a reply easy to scan whatever the model did: drops bare URLs from the text (the links field covers
+    them) and, when a long answer has no line breaks, splits it into paragraphs of two sentences."""
+    original = str(answer or "")
+    text = _BARE_URL.sub("", original).strip()
+    text = re.sub(r"\s+([.,;:])", r"\1", text)
+    if text != original.strip() and text and text[-1] not in ".!?)*":
+        text += "."
+    if "\n" in text or len(text.split()) <= 45:
+        return text
+    sentences = _SENTENCE_END.split(text)
+    return "\n\n".join(" ".join(sentences[i:i + 2]) for i in range(0, len(sentences), 2))
+
