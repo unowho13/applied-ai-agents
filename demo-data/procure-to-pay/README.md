@@ -15,6 +15,12 @@ Content for the internal agents: agent #2 (permission-aware Azure AI Foundry age
 
 Assumption: this is a *sample* of a large enterprise's purchasing (a few thousand transactions, about $75M a year), enough for exact, explainable answers. It is not a full ledger.
 
+## Data architecture
+
+![Corvane Industries procure-to-pay data architecture: 13 Azure SQL tables in three groups (organization, procure, pay) with keys and relationships, optional row-level security, the SharePoint site with Policies, Contracts and Invoices libraries, and the five test personas with their access scopes](docs/data-architecture.png)
+
+Source: `docs/data-architecture.html` (edit it, then re-render the PNG with a headless browser at 1880x1240, scale 2).
+
 ## Generate
 
 ```

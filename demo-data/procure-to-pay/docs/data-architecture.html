@@ -1,0 +1,115 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#fff;color:#1d2a30}
+#c{position:relative;width:1880px;height:1250px}
+h1{position:absolute;left:40px;top:14px;margin:0;font-size:26px;color:#0f5f78}
+.sub{position:absolute;left:40px;top:50px;font-size:14px;color:#55656c}
+.t{position:absolute;width:250px;border:2px solid #0f5f78;border-radius:8px;background:#fff;font-size:12.5px;box-shadow:0 1px 3px rgba(0,0,0,.12);z-index:2}
+.t .h{background:#0f5f78;color:#fff;font-weight:700;padding:5px 9px;font-size:14px;border-radius:5px 5px 0 0}
+.t .h small{font-weight:400;opacity:.85;font-size:11.5px;float:right;margin-top:2px}
+.t div.r{padding:2px 9px;border-top:1px solid #e6eef0;display:flex;justify-content:space-between}
+.k{font-size:10.5px;font-weight:700;border-radius:3px;padding:0 4px;margin-left:6px}
+.pk{background:#fde7c8;color:#7a4b00}.fk{background:#d9ecf2;color:#0f5f78}
+.t.org{border-color:#4f6b2a}.t.org .h{background:#4f6b2a}
+.t.ref{border-color:#6b4f8a}.t.ref .h{background:#6b4f8a}
+.t.sec{border-color:#9b2c2c;border-style:dashed}.t.sec .h{background:#9b2c2c}
+.zone{position:absolute;border:1px dashed #b9c6ca;border-radius:12px;z-index:0}
+.zl{position:absolute;font-size:12px;font-weight:700;color:#7d8d93;text-transform:uppercase;letter-spacing:.06em;background:#fff;padding:0 6px}
+svg{position:absolute;left:0;top:0;z-index:1}
+.panel{position:absolute;left:1400px;width:440px;border:2px solid #2b5797;border-radius:10px;background:#f6f9fd;z-index:2;font-size:13px}
+.panel .h{background:#2b5797;color:#fff;font-weight:700;padding:6px 10px;font-size:15px;border-radius:7px 7px 0 0}
+.panel .b{padding:8px 12px}
+.panel table{border-collapse:collapse;width:100%;font-size:12.5px}
+.panel td,.panel th{border-bottom:1px solid #d5dfeb;padding:3px 4px;text-align:left;vertical-align:top}
+.panel th{color:#2b5797}
+.leg{position:absolute;left:40px;top:1200px;font-size:12.5px;color:#41545b;z-index:2}
+.leg span{margin-right:22px}
+</style></head><body><div id="c">
+<h1>Corvane Industries: procure-to-pay data architecture (agents #2 and #3)</h1>
+<div class="sub">Azure SQL schema p2p (13 tables + optional row-level security) and one SharePoint site. Same rows generate the documents and the eval answer key.</div>
+
+<div class="zone" style="left:24px;top:84px;width:1350px;height:330px"></div><div class="zl" style="left:40px;top:76px">Organization and master data</div>
+<div class="zone" style="left:24px;top:434px;width:1350px;height:430px"></div><div class="zl" style="left:40px;top:426px">Procure (order and receive)</div>
+<div class="zone" style="left:24px;top:884px;width:1350px;height:300px"></div><div class="zl" style="left:40px;top:876px">Pay (invoice, payment, FX)</div>
+
+<div class="t org" id="Entity" style="left:40px;top:100px"><div class="h">Entity <small>4 rows</small></div>
+<div class="r">EntityId<span class="k pk">PK</span></div><div class="r">Name, Country</div><div class="r">Currency (USD/GBP/EUR/JPY)</div><div class="r">TimeZone</div><div class="r">TaxName, StandardRate</div><div class="r">PaymentRuns, PayMethod</div></div>
+
+<div class="t org" id="Department" style="left:40px;top:300px"><div class="h">Department <small>7</small></div>
+<div class="r">DeptId<span class="k pk">PK</span></div><div class="r">Name, BusinessUnit</div></div>
+
+<div class="t org" id="CostCenter" style="left:370px;top:100px"><div class="h">CostCenter <small>28 (dept x country)</small></div>
+<div class="r">CostCenterId e.g. DE-MFG<span class="k pk">PK</span></div><div class="r">EntityId<span class="k fk">FK</span></div><div class="r">DeptId<span class="k fk">FK</span></div><div class="r">OwnerEmployeeId<span class="k fk">FK</span></div><div class="r">Currency</div></div>
+
+<div class="t org" id="Employee" style="left:700px;top:100px"><div class="h">Employee <small>124</small></div>
+<div class="r">EmployeeId<span class="k pk">PK</span></div><div class="r">Name, Email (UPN)</div><div class="r">EntityId, DeptId<span class="k fk">FK</span></div><div class="r">CostCenterId<span class="k fk">FK</span></div><div class="r">Role, Title</div><div class="r">ApprovalLimitUSD</div><div class="r">ManagerId (self)<span class="k fk">FK</span></div></div>
+
+<div class="t org" id="Budget" style="left:370px;top:290px"><div class="h">Budget <small>56</small></div>
+<div class="r">CostCenterId + FiscalYear<span class="k pk">PK</span></div><div class="r">BudgetLocal, BudgetUSD</div></div>
+
+<div class="t sec" id="UserAccess" style="left:1030px;top:100px"><div class="h">UserAccess (RLS, optional)</div>
+<div class="r">Upn + CostCenterId<span class="k pk">PK</span></div><div class="r">PersonaId</div><div class="r">Security policy filters PO, lines,</div><div class="r">receipts, invoices, payments,</div><div class="r">contracts, budgets by</div><div class="r">SESSION_CONTEXT('upn')</div></div>
+
+<div class="t" id="Vendor" style="left:40px;top:460px"><div class="h">Vendor <small>280</small></div>
+<div class="r">VendorId<span class="k pk">PK</span></div><div class="r">Name, CountryCode, Currency</div><div class="r">Category, PaymentTerms</div><div class="r">TaxId (VAT / EIN / JP T-no.)</div><div class="r">Status, StatusReason, StatusDate</div><div class="r">RiskRating, Preferred</div></div>
+
+<div class="t" id="Contract" style="left:370px;top:460px"><div class="h">Contract <small>70</small></div>
+<div class="r">ContractId<span class="k pk">PK</span></div><div class="r">VendorId<span class="k fk">FK</span></div><div class="r">EntityId, DeptId<span class="k fk">FK</span></div><div class="r">OwnerEmployeeId<span class="k fk">FK</span></div><div class="r">Start/EndDate, AutoRenew, NoticeDays</div><div class="r">AnnualValue, Currency</div><div class="r">DocumentPath → SharePoint</div></div>
+
+<div class="t" id="PurchaseOrder" style="left:700px;top:460px"><div class="h">PurchaseOrder <small>~2,360</small></div>
+<div class="r">PoId<span class="k pk">PK</span></div><div class="r">PoNumber</div><div class="r">EntityId, CostCenterId<span class="k fk">FK</span></div><div class="r">VendorId<span class="k fk">FK</span></div><div class="r">ContractId (nullable)<span class="k fk">FK</span></div><div class="r">RequesterId, ApproverId<span class="k fk">FK</span></div><div class="r">OrderDate, Currency, Amount</div><div class="r">FxRateUnitsPerUSD, AmountUSD</div><div class="r">Status</div></div>
+
+<div class="t" id="PurchaseOrderLine" style="left:1030px;top:460px"><div class="h">PurchaseOrderLine <small>~3,780</small></div>
+<div class="r">PoId + LineNumber<span class="k pk">PK</span></div><div class="r">Description, Unit, Quantity</div><div class="r">UnitPrice, LineAmount</div></div>
+
+<div class="t" id="GoodsReceipt" style="left:1030px;top:650px"><div class="h">GoodsReceipt <small>~2,320</small></div>
+<div class="r">ReceiptId<span class="k pk">PK</span></div><div class="r">PoId<span class="k fk">FK</span></div><div class="r">ReceiptDate, AmountReceived</div><div class="r">ReceivedBy<span class="k fk">FK</span></div></div>
+
+<div class="t" id="Invoice" style="left:700px;top:900px;width:270px"><div class="h">Invoice <small>~2,600</small></div>
+<div class="r">InvoiceId<span class="k pk">PK</span></div><div class="r">VendorInvoiceNumber</div><div class="r">VendorId, PoId (nullable)<span class="k fk">FK</span></div><div class="r">EntityId, CostCenterId<span class="k fk">FK</span></div><div class="r">Invoice/Received/DueDate</div><div class="r">Net, TaxRate, Tax, Gross, Currency</div><div class="r">NetAmountUSD, MatchStatus</div><div class="r">Status, HoldReason</div><div class="r">DocumentPath → SharePoint</div></div>
+
+<div class="t" id="Payment" style="left:1060px;top:900px"><div class="h">Payment <small>~2,450</small></div>
+<div class="r">PaymentId<span class="k pk">PK</span></div><div class="r">InvoiceId<span class="k fk">FK</span></div><div class="r">EntityId<span class="k fk">FK</span></div><div class="r">PaymentRunDate, ReleasedAtUtc</div><div class="r">Amount, DiscountTaken, AmountUSD</div><div class="r">Method, DaysLate</div></div>
+
+<div class="t ref" id="FxRate" style="left:40px;top:900px"><div class="h">FxRate <small>~2,200 (daily)</small></div>
+<div class="r">RateDate + Currency<span class="k pk">PK</span></div><div class="r">UnitsPerUSD</div><div class="r">PublishedDate, IsBusinessDay</div><div class="r" style="color:#6b4f8a">Joined by currency + date:</div><div class="r" style="color:#6b4f8a">PO date, invoice date, payment date</div></div>
+
+<div class="t ref" id="LiveFx" style="left:40px;top:1060px;border-style:dashed"><div class="h">Live FX tool (later)</div>
+<div class="r">e.g. ECB daily rates</div><div class="r">"What would it cost today?" only</div><div class="r">Mocked in evals</div></div>
+
+<div class="panel" id="SP" style="top:100px"><div class="h">SharePoint site (Sites.Selected): Corvane Procurement</div><div class="b">
+<table><tr><th>Library / folder</th><th>Contents</th><th>Read access</th></tr>
+<tr><td><b>Policies</b></td><td>6 Word policies (POL-000 to 005)</td><td>All 5 personas</td></tr>
+<tr><td><b>Contracts</b>/&lt;Dept&gt;/&lt;Country&gt;</td><td>70 contract PDFs</td><td>Finance group; managers on their folders</td></tr>
+<tr><td><b>Invoices</b>/&lt;Dept&gt;/&lt;Country&gt;/&lt;YYYY-MM&gt;</td><td>~400 invoice PDFs</td><td>Finance group; managers on their folders</td></tr></table>
+<div style="margin-top:6px;color:#41545b">Folder = cost center, so SharePoint permissions mirror SQL row-level security (21 grants in permissions.csv).</div></div></div>
+
+<div class="panel" id="Personas" style="top:440px"><div class="h">Test personas (demo tenant users)</div><div class="b">
+<table><tr><th>Persona</th><th>Scope (SQL rows + folders)</th></tr>
+<tr><td>Amara Okafor, Finance (UK)</td><td>All 28 cost centers</td></tr>
+<tr><td>Daniel Reyes, IT Director (US)</td><td>IT in US, UK, DE, JP</td></tr>
+<tr><td>Yui Tanaka, Sales &amp; Marketing Director (JP)</td><td>S&amp;M in US, UK, DE, JP</td></tr>
+<tr><td>Lena Hoffmann, Plant Manager (DE)</td><td>DE-MFG only</td></tr>
+<tr><td>Tom Whitfield, Engineer (UK)</td><td>Policies only, no rows</td></tr></table></div></div>
+
+<div class="panel" id="Agent" style="top:720px;border-color:#b84a14"><div class="h" style="background:#b84a14">Agent #2 (Foundry) / #3 (Copilot Studio)</div><div class="b">
+Signed-in user's token → UPN → SQL session context (never from the prompt) and SharePoint search as that user. Answers checked against <b>answer-key.json</b>: 53 planted facts, each with visibleTo / hiddenFrom for permission-leak evals.</div></div>
+
+<div class="leg"><span>━ Foreign key (SQL constraint)</span><span>┅ Logical join (no constraint)</span><span><b style="color:#4f6b2a">■</b> Org</span><span><b style="color:#0f5f78">■</b> Transactions</span><span><b style="color:#6b4f8a">■</b> Reference</span><span><b style="color:#9b2c2c">■</b> Security</span><span><b style="color:#2b5797">■</b> SharePoint</span></div>
+<svg id="s" width="1880" height="1240"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b7a84"/></marker></defs></svg>
+</div><script>
+const L=[["CostCenter","Entity"],["CostCenter","Department"],["CostCenter","Employee"],["Employee","Entity",1],["Budget","CostCenter"],
+["Contract","Vendor"],["Contract","Employee"],["Contract","Department"],["PurchaseOrder","CostCenter"],["PurchaseOrder","Vendor"],
+["PurchaseOrder","Contract"],["PurchaseOrder","Employee"],["PurchaseOrderLine","PurchaseOrder"],["GoodsReceipt","PurchaseOrder"],["Invoice","PurchaseOrder"],
+["Invoice","Vendor"],["Payment","Invoice"],["Invoice","FxRate",2],["Invoice","CostCenter",1]];
+const s=document.getElementById('s'),c=document.getElementById('c').getBoundingClientRect();
+function box(id){const r=document.getElementById(id).getBoundingClientRect();return{x:r.left-c.left,y:r.top-c.top,w:r.width,h:r.height}}
+for(const [a,b,t] of L){const A=box(a),B=box(b);let p1,p2,horiz;
+ const acx=A.x+A.w/2,bcx=B.x+B.w/2,acy=A.y+A.h/2,bcy=B.y+B.h/2;
+ if(B.x>A.x+A.w-10){p1=[A.x+A.w,acy];p2=[B.x,bcy];horiz=1}else if(A.x>B.x+B.w-10){p1=[A.x,acy];p2=[B.x+B.w,bcy];horiz=1}
+ else if(B.y>A.y){p1=[acx,A.y+A.h];p2=[bcx,B.y];horiz=0}else{p1=[acx,A.y];p2=[bcx,B.y+B.h];horiz=0}
+ if(t===1&&horiz===1){/* route same-column-ish links along left */}
+ const d=horiz?`M${p1} C${(p1[0]+p2[0])/2},${p1[1]} ${(p1[0]+p2[0])/2},${p2[1]} ${p2}`:`M${p1} C${p1[0]},${(p1[1]+p2[1])/2} ${p2[0]},${(p1[1]+p2[1])/2} ${p2}`;
+ const e=document.createElementNS('http://www.w3.org/2000/svg','path');e.setAttribute('d',d);e.setAttribute('fill','none');
+ e.setAttribute('stroke',t===2?'#8a7aa0':'#5b7a84');e.setAttribute('stroke-width','1.6');if(t===2)e.setAttribute('stroke-dasharray','6 4');
+ e.setAttribute('marker-end','url(#a)');s.appendChild(e);}
+</script></body></html>
