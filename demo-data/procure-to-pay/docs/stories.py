@@ -42,7 +42,7 @@ PERSONAS = [
      [("EX", "have new IT vendor invoices read from the AP inbox and matched to their POs"),
       ("MS", "get a ServiceNow task for each contract that needs a renewal decision")]),
     ("mfg-manager-de", "Lena Hoffmann", "Plant Manager, Stuttgart", "German Manufacturing only",
-     [("see which of my invoices are on hold and what I must fix, so suppliers are paid on time", "no_po_invoice (DE-MFG)"),
+     [("see which of my invoices are on hold and what I must fix, so suppliers are paid on time", "price_variance, no_po_invoice (DE-MFG)"),
       ("check whether I can approve a purchase (my limit is USD 25,000), and see where my team or I went over it, including orders split to stay under it",
        "approval_over_limit, split_po (DE-MFG), policy"),
       ("know the approval cutoff for the next German payment run in my local time", "payment-runs")],

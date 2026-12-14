@@ -607,8 +607,8 @@ class Gen:
                         break
             return out
 
-        # price variance above tolerance
-        for i in take(lambda i: i["NetAmountUSD"] > 3000, 8):
+        # price variance above tolerance (one in DE-MFG so the cost-center persona has one of her own)
+        for i in take(lambda i: i["NetAmountUSD"] > 3000 and i["CostCenterId"] == "DE-MFG", 1) + take(lambda i: i["NetAmountUSD"] > 3000, 7):
             po = self.pos[i["PoId"] - 1]
             pct = Decimal(str(round(r.uniform(0.04, 0.09), 3)))
             extra = q(po["Amount"] * pct, i["Currency"])

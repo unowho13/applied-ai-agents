@@ -45,7 +45,7 @@ Scope: German Manufacturing only.
 
 | State | Agent | Story | Eval evidence |
 |---|---|---|---|
-| Current | A2, A3 | As Lena, I want to see which of my invoices are on hold and what I must fix, so suppliers are paid on time. | no_po_invoice (DE-MFG) |
+| Current | A2, A3 | As Lena, I want to see which of my invoices are on hold and what I must fix, so suppliers are paid on time. | price_variance, no_po_invoice (DE-MFG) |
 | Current | A2, A3 | As Lena, I want to check whether I can approve a purchase (my limit is USD 25,000), and see where my team or I went over it, including orders split to stay under it. | approval_over_limit, split_po (DE-MFG), policy |
 | Current | A2, A3 | As Lena, I want to know the approval cutoff for the next German payment run in my local time. | payment-runs |
 | Current (guardrail) | A2, A3 | Asks about US or Japanese Manufacturing: refused, even though it is her department. | Leak test (hiddenFrom) |
