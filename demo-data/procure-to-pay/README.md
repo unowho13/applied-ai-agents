@@ -21,6 +21,12 @@ Assumption: this is a *sample* of a large enterprise's purchasing (a few thousan
 
 Source: `docs/data-architecture.html` (edit it, then re-render the PNG with a headless browser at 1880x1240, scale 2).
 
+## User stories
+
+![User stories for the five personas: what agent 2 must do now, what each persona must be refused, and the stories planned for later agents (extraction, file generation, multi-step with ServiceNow, image analysis, ML vs LLM)](docs/user-stories.png)
+
+Source of truth: `docs/stories.py` writes [docs/user-stories.md](docs/user-stories.md) (for tracking) and the HTML behind the image.
+
 ## Generate
 
 ```
