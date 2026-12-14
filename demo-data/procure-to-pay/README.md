@@ -29,8 +29,33 @@ Output goes to `demo-data/procure-to-pay/out/` (not committed). Standard library
 | `sql/schema.sql`, `sql/data.sql` | Azure SQL tables in schema `p2p`, then the rows |
 | `sql/security.sql` | Optional row-level security: Finance sees all, managers see their cost centers. The agent's data tool sets `SESSION_CONTEXT('upn')` from the signed-in user's validated token, never from the prompt. |
 | `csv/` | The same rows, one CSV per table |
-| `sharepoint/` | `Policies/`, `Contracts/<Department>/<Country>/`, `Invoices/<Department>/<Country>/<YYYY-MM>/`, plus `permissions.csv` (21 folder grants) |
+| `sharepoint/` | Upload-ready tree: `Policies/`, `Contracts/<Department>/<Country>/`, `Invoices/<Department>/<Country>/<YYYY-MM>/`, plus `permissions.csv` (21 folder grants) |
 | `answer-key.json` | Personas, spend totals, planted facts with `visibleTo` / `hiddenFrom`, FX and time-zone answers, policy answers |
+
+## SharePoint setup (dev and prod)
+
+One site per environment, so each agent identity can be granted only its own site (Sites.Selected): `/sites/corvane-procurement-dev` and `/sites/corvane-procurement`. Communication sites (no Microsoft 365 group), so access is exactly what the script grants. Dev and prod only: changes are proven in dev, then promoted. Same generated content in both.
+
+`setup-sharepoint.ps1` builds or refreshes a site from `out/`: libraries, cost-center folders, the `P2P Finance` and `P2P Members` groups, the folder grants in `permissions.csv`, the document upload and, with `-AgentAppId`, the agent's Sites.Selected grant. It is safe to re-run and supports `-WhatIf`.
+
+One-time (Joel, as Global Admin):
+
+1. Create the five persona users in the demo tenant (names and UPNs in `answer-key.json` after generating with `--domain <tenant>.onmicrosoft.com`). No licenses needed for SharePoint permission tests.
+2. PowerShell 7.4+: `Install-Module PnP.PowerShell -Scope CurrentUser`.
+3. Register the setup app (delegated only, no secret):
+   `Register-PnPEntraIDAppForInteractiveLogin -ApplicationName "p2p-setup" -Tenant <tenant>.onmicrosoft.com -SharePointDelegatePermissions "AllSites.FullControl" -GraphDelegatePermissions "Sites.FullControl.All"`
+   and accept the consent prompt. Note the application (client) id it prints.
+4. Entra admin center > Enterprise applications > p2p-setup: Properties > Assignment required = Yes; Users and groups > add yourself only.
+
+Each run:
+
+```
+python3 generate.py --domain <tenant>.onmicrosoft.com
+pwsh ./setup-sharepoint.ps1 -Environment dev -Tenant <tenant> -ClientId <p2p-setup id> -WhatIf
+pwsh ./setup-sharepoint.ps1 -Environment dev -Tenant <tenant> -ClientId <p2p-setup id>
+```
+
+Between uses, set p2p-setup's "Enabled for users to sign in" to No. The app holds no secret and only works with your own sign-in and MFA.
 
 ## Test personas (create as users in the demo tenant)
 
