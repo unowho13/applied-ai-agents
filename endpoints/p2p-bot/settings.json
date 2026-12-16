@@ -1,7 +1,7 @@
 {
   "dev": {
     "resourceGroup": "rg-p2p-dev",
-    "functionApp": "func-p2p-dev-eus2-001-fxfge5hradhrb6ah",
+    "functionApp": "func-p2p-dev-eus2-001",
     "tenantId": "f4c839d0-e208-436f-af11-04c5312a1a7c",
     "botIdentityClientId": "d9b1667c-384d-435d-8f52-d0d7933027e5",
     "signInAppClientId": "e5cacb3c-76ba-4015-b796-c4fb0e31db3d",
