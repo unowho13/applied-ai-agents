@@ -49,6 +49,7 @@ Write-Host "Environment $Environment -> $siteUrl" -ForegroundColor Cyan
 Write-Host ("Personas: " + (($personas | ForEach-Object { $_.Upn }) -join ', '))
 
 # 1. Site (communication site: no Microsoft 365 group, so access is exactly what this script grants)
+Write-Host '[1/6] Site (a new site can take a few minutes to finish provisioning)...'
 Connect-PnPOnline -Url $adminUrl -Interactive -ClientId $ClientId
 $site = Get-PnPTenantSite -Identity $siteUrl -ErrorAction SilentlyContinue
 if (-not $site) {
@@ -60,6 +61,7 @@ if ($WhatIfPreference -and -not $site) { Write-Host 'WhatIf: stopping here becau
 Connect-PnPOnline -Url $siteUrl -Interactive -ClientId $ClientId
 
 # 2. Groups: Finance reads everything, every demo persona reads policies
+Write-Host '[2/6] Groups and members...'
 foreach ($g in @($financeGroup, $membersGroup)) {
     if (-not (Get-PnPGroup -Identity $g -ErrorAction SilentlyContinue)) {
         if ($PSCmdlet.ShouldProcess($g, 'Create SharePoint group')) { New-PnPGroup -Title $g | Out-Null }
@@ -71,6 +73,7 @@ foreach ($p in $personas) {
 }
 
 # 3. Libraries with unique permissions: site owners keep control, everyone else only what is granted here
+Write-Host '[3/6] Libraries and permission inheritance...'
 $owners = Get-PnPGroup -AssociatedOwnerGroup
 foreach ($lib in $libraries) {
     if (-not (Get-PnPList -Identity $lib -ErrorAction SilentlyContinue)) {
@@ -84,6 +87,7 @@ foreach ($lib in $libraries) {
 }
 
 # 4. Grants from permissions.csv (library roots to groups, cost-center folders to named managers)
+Write-Host "[4/6] Folders and $($grants.Count) permission grants..."
 foreach ($row in $grants) {
     $parts = $row.Path -split '/'
     $lib = $parts[0]
@@ -105,6 +109,7 @@ foreach ($row in $grants) {
 # 5. Upload documents, mirroring the generator's folders (re-uploads overwrite the same file)
 if (-not $SkipUpload) {
     $files = Get-ChildItem -Path $spRoot -Recurse -File | Where-Object { $_.Name -ne 'permissions.csv' }
+    Write-Host "[5/6] Uploading $($files.Count) documents..."
     $i = 0
     foreach ($f in $files) {
         $i++
@@ -118,9 +123,10 @@ if (-not $SkipUpload) {
     Write-Host "Uploaded $($files.Count) files."
 }
 
-# 6. Agent access: Sites.Selected grant for this site only (the agent identity must have the
-#    Microsoft Graph application permission Sites.Selected, admin-consented, and nothing broader)
+# 6. Agent access: Sites.Selected grant for this site only. Agent #2 uses DELEGATED Sites.Selected (on behalf
+#    of the signed-in user), so it reaches only this site AND only what that user may open. Nothing broader.
 if ($AgentAppId) {
+    Write-Host '[6/6] Agent site grant...'
     $existing = Get-PnPEntraIDAppSitePermission -Site $siteUrl -AppIdentity $AgentAppId -ErrorAction SilentlyContinue
     if (-not $existing -and $PSCmdlet.ShouldProcess($siteUrl, "Grant $AgentName ($AgentAppId) Read")) {
         Grant-PnPEntraIDAppSitePermission -AppId $AgentAppId -DisplayName $AgentName -Site $siteUrl -Permissions Read | Out-Null

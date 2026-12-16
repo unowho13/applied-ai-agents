@@ -60,6 +60,8 @@ param createDeployIdentity bool = false
 param githubSubject string = ''
 @description('Role definition ID of "Foundry User", looked up by name at deploy time.')
 param foundryUserRoleId string
+@description('Principal IDs from other stacks that may call this Foundry project (e.g. the P2P agent Function app, agent #2). They reuse this model deployment because the subscription quota is fully used.')
+param foundryConsumerIds array = []
 
 // ---- Budget (notify only; the hard stops are in the endpoint code)
 param budgetAmount int = 5
@@ -340,6 +342,27 @@ resource fnFoundryExisting 'Microsoft.Authorization/roleAssignments@2022-04-01' 
     principalType: 'ServicePrincipal'
   }
 }
+
+// Other agents that reuse this Foundry project and model deployment (cross-resource-group, by principal ID).
+resource consumerFoundryNew 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for id in foundryConsumerIds: if (createFoundry) {
+  scope: newFoundry
+  name: guid(foundryId, id, foundryUserRoleId)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', foundryUserRoleId)
+    principalId: id
+    principalType: 'ServicePrincipal'
+  }
+}]
+
+resource consumerFoundryExisting 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for id in foundryConsumerIds: if (!createFoundry) {
+  scope: existingFoundry
+  name: guid(foundryId, id, foundryUserRoleId)
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', foundryUserRoleId)
+    principalId: id
+    principalType: 'ServicePrincipal'
+  }
+}]
 
 // GitHub deploy identity: deploy code to the Function app, publish agent versions in Foundry.
 resource deployWebsite 'Microsoft.Authorization/roleAssignments@2022-04-01' = {

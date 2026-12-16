@@ -37,3 +37,11 @@ Teams user ──SSO──▶ Azure Bot (F0) ──▶ Function app (bot, Agents
 Actions > Infra P2P (Bicep) > Run workflow > env + mode. Always run **what-if** first and read it; **apply** waits for the reviewer.
 
 After the first apply: copy `functionPrincipalId` from the outputs into `foundryConsumerIds` in `infra/<env>.bicepparam` (agents stack) and run that stack's what-if/apply, so the bot can call the shared model.
+
+## Sign-in app registration (Joel, once per environment, after the first apply)
+In Azure Cloud Shell (Bash), signed in as Global Admin:
+```
+curl -fsSLO https://raw.githubusercontent.com/unowho13/applied-ai-agents/main/infra/p2p/register-bot-app.sh
+bash register-bot-app.sh dev
+```
+Creates `p2p-agent-<env>`: Teams SSO (`api://botid-<bot identity client ID>`), delegated Graph Sites.Selected + Azure SQL user_impersonation (admin-consented), a federated credential trusting the bot's managed identity (no client secret), and assignment required with only the admin + 5 personas. Read the script before running it.
