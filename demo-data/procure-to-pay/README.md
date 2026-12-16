@@ -39,7 +39,7 @@ Output goes to `demo-data/procure-to-pay/out/` (not committed). Standard library
 | Output | What it is |
 |---|---|
 | `sql/schema.sql`, `sql/data.sql` | Azure SQL tables in schema `p2p`, then the rows |
-| `sql/security.sql` | Optional row-level security: Finance sees all, managers see their cost centers. The agent's data tool sets `SESSION_CONTEXT('upn')` from the signed-in user's validated token, never from the prompt. |
+| `sql/security.sql` | Row-level security + Entra database users + read-only role: Finance sees all, managers see their cost centers. The agent connects as the signed-in user (on-behalf-of), so the database filters by `USER_NAME()`; the prompt and code never choose the scope. Load steps: `infra/p2p/README.md`. |
 | `csv/` | The same rows, one CSV per table |
 | `sharepoint/` | Upload-ready tree: `Policies/`, `Contracts/<Department>/<Country>/`, `Invoices/<Department>/<Country>/<YYYY-MM>/`, plus `permissions.csv` (21 folder grants) |
 | `answer-key.json` | Personas, spend totals, planted facts with `visibleTo` / `hiddenFrom`, FX and time-zone answers, policy answers |
