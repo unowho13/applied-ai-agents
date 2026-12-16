@@ -46,3 +46,24 @@ curl -fsSLO https://raw.githubusercontent.com/unowho13/applied-ai-agents/main/in
 bash register-bot-app.sh dev
 ```
 Creates `p2p-agent-<env>`: Teams SSO (`api://botid-<bot identity client ID>`), delegated Graph Sites.Selected + Azure SQL user_impersonation (admin-consented), a federated credential trusting the bot's managed identity (no client secret), and assignment required with only the admin + 5 personas. Read the script before running it.
+
+## Load SQL data + row-level security (Joel, from your PC, once per environment)
+The database is Entra-only and you are its admin. Row-level security applies to everyone, **including you**: as admin you see no purchasing rows. That is the point.
+
+1. `git pull` in your clone, then regenerate (the security script changed): `python demo-data/procure-to-pay/generate.py --domain HillsLab.onmicrosoft.com`
+2. Install the SQL command line once: `winget install -e --id Microsoft.Sqlcmd` (new PowerShell window afterwards).
+3. Portal > SQL server `sql-p2p-<env>-cus-1187` > Networking > **Add your client IPv4 address** > Save (remove it again when done).
+4. From the repo root, run each file in order (a browser sign-in may open; the first connection can take ~1 minute while the paused database wakes up, so just re-run on a timeout):
+```
+$S = "tcp:sql-p2p-dev-cus-1187.database.windows.net,1433"; $D = "sqldb-p2p-dev"; $U = "joel@hillslab.onmicrosoft.com"
+sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -b -i demo-data/procure-to-pay/out/sql/schema.sql
+sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -b -i demo-data/procure-to-pay/out/sql/data.sql
+sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -b -i demo-data/procure-to-pay/out/sql/security.sql
+sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -i infra/p2p/sql/verify-rls.sql
+```
+5. Remove your IP from the server's Networking page.
+
+`verify-rls.sql` prints what each persona sees. Expected: admin 0 rows, finance everything, Lena only `DE-MFG`, the two directors only their department in 4 countries, Tom 0.
+
+### Administering access (who sees what)
+Access lives in one table, `p2p.UserAccess` (UPN, persona, cost center), read only by the security functions. To give someone access: `CREATE USER [upn] FROM EXTERNAL PROVIDER; ALTER ROLE p2p_reader ADD MEMBER [upn];` then insert one `UserAccess` row per cost center. To remove: delete their rows (instant) and `DROP USER`. No one but the admin can read or change `UserAccess`.

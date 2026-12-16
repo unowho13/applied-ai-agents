@@ -915,9 +915,11 @@ CREATE INDEX IX_Payment_Invoice ON p2p.Payment (InvoiceId);
 GO
 """
 
-SECURITY = """-- OPTIONAL row-level security for the permission-aware agent (agent #2). Apply after schema.sql + data.sql.
--- The agent's data tool must set the signed-in user's UPN from the validated Entra token, never from the prompt:
---   EXEC sp_set_session_context @key = N'upn', @value = @upn, @read_only = 1;
+SECURITY = """-- Row-level security for the permission-aware agent (agent #2). Apply after schema.sql + data.sql,
+-- signed in as the server's Entra admin.
+-- The agent connects AS THE SIGNED-IN USER (on-behalf-of token, Entra-only authentication), so the database
+-- itself decides what each person sees: USER_NAME() is the person's UPN. The prompt and the bot code never
+-- choose the scope, and a bug or prompt injection in the agent cannot widen it.
 -- Finance sees all rows, managers see their cost centers, everyone else sees no purchasing rows.
 CREATE TABLE p2p.UserAccess (Upn nvarchar(120) NOT NULL, PersonaId varchar(30) NOT NULL, CostCenterId varchar(10) NOT NULL,
   PRIMARY KEY (Upn, CostCenterId));
@@ -927,22 +929,22 @@ GO
 CREATE FUNCTION p2p.fn_CanSeeCostCenter (@CostCenterId varchar(10))
 RETURNS TABLE WITH SCHEMABINDING AS
 RETURN SELECT 1 AS Allowed FROM p2p.UserAccess
-       WHERE Upn = CAST(SESSION_CONTEXT(N'upn') AS nvarchar(120)) AND CostCenterId = @CostCenterId;
+       WHERE Upn = USER_NAME() AND CostCenterId = @CostCenterId;
 GO
 CREATE FUNCTION p2p.fn_CanSeeEntityDept (@EntityId char(2), @DeptId char(3))
 RETURNS TABLE WITH SCHEMABINDING AS
 RETURN SELECT 1 AS Allowed FROM p2p.UserAccess
-       WHERE Upn = CAST(SESSION_CONTEXT(N'upn') AS nvarchar(120)) AND CostCenterId = @EntityId + '-' + @DeptId;
+       WHERE Upn = USER_NAME() AND CostCenterId = @EntityId + '-' + @DeptId;
 GO
 CREATE FUNCTION p2p.fn_CanSeeInvoice (@InvoiceId int)
 RETURNS TABLE WITH SCHEMABINDING AS
 RETURN SELECT 1 AS Allowed FROM p2p.Invoice i JOIN p2p.UserAccess a ON a.CostCenterId = i.CostCenterId
-       WHERE i.InvoiceId = @InvoiceId AND a.Upn = CAST(SESSION_CONTEXT(N'upn') AS nvarchar(120));
+       WHERE i.InvoiceId = @InvoiceId AND a.Upn = USER_NAME();
 GO
 CREATE FUNCTION p2p.fn_CanSeePo (@PoId int)
 RETURNS TABLE WITH SCHEMABINDING AS
 RETURN SELECT 1 AS Allowed FROM p2p.PurchaseOrder p JOIN p2p.UserAccess a ON a.CostCenterId = p.CostCenterId
-       WHERE p.PoId = @PoId AND a.Upn = CAST(SESSION_CONTEXT(N'upn') AS nvarchar(120));
+       WHERE p.PoId = @PoId AND a.Upn = USER_NAME();
 GO
 CREATE SECURITY POLICY p2p.PurchasingAccess
   ADD FILTER PREDICATE p2p.fn_CanSeeCostCenter(CostCenterId) ON p2p.PurchaseOrder,
@@ -955,6 +957,15 @@ CREATE SECURITY POLICY p2p.PurchasingAccess
   WITH (STATE = ON);
 GO
 -- Vendor, Entity, Department, CostCenter, Employee (directory) and FxRate stay readable to every signed-in user.
+
+-- Database users for the demo people (Entra, no passwords) and one read-only role.
+-- The role can SELECT the business tables only: not UserAccess, so nobody can read or change who sees what.
+CREATE ROLE p2p_reader;
+GO
+{grants}
+GO
+{users}
+GO
 """
 
 
@@ -1020,7 +1031,12 @@ def write_sql_csv(g, out):
         for cc in g.scope[p["PersonaId"]]:
             inserts.append(f"('{upn}', '{p['PersonaId']}', '{cc}')")
     with open(os.path.join(out, "sql", "security.sql"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(SECURITY.format(inserts="INSERT INTO p2p.UserAccess (Upn, PersonaId, CostCenterId) VALUES\n" + ",\n".join(inserts) + ";"))
+        grants = "\n".join(f"GRANT SELECT ON p2p.{t} TO p2p_reader;" for t in TABLES)
+        users = "\n".join(
+            f"CREATE USER [{g.persona_emp[p['PersonaId']]['Email']}] FROM EXTERNAL PROVIDER;\n"
+            f"ALTER ROLE p2p_reader ADD MEMBER [{g.persona_emp[p['PersonaId']]['Email']}];" for p in PERSONAS)
+        f.write(SECURITY.format(inserts="INSERT INTO p2p.UserAccess (Upn, PersonaId, CostCenterId) VALUES\n" + ",\n".join(inserts) + ";",
+                                grants=grants, users=users))
     return {t: len(rows[t]) for t in TABLES}
 
 
