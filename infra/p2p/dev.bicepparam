@@ -14,7 +14,7 @@ param tags = {
 // Globally unique names carry the 1187 suffix used for prod in the agents stack.
 param storageName = 'stp2pdev1187'
 param keyVaultName = 'kv-p2p-dev-1187'
-param sqlServerName = 'sql-p2p-dev-1187'
+param sqlServerName = 'sql-p2p-dev-cus-1187'
 
 // East US 2 refused new SQL servers (2026-12-16); Central US is in the subscription's allowed regions.
 param sqlLocation = 'centralus'
