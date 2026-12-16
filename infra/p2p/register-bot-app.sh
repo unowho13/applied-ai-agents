@@ -99,8 +99,21 @@ fi
 az ad sp show --id "$APP_ID" > /dev/null 2>&1 || az ad sp create --id "$APP_ID" > /dev/null
 SP_OBJ=$(az ad sp show --id "$APP_ID" --query id -o tsv)
 sleep 10   # new service principals take a moment to be usable for consent
-az ad app permission admin-consent --id "$APP_ID"
-echo "Admin consent granted"
+# Admin consent as tenant-wide delegated grants through Microsoft Graph. ("az ad app permission admin-consent"
+# fails in Cloud Shell: its token audience is not supported by the Cloud Shell managed identity.)
+grant() { # $1 = resource appId, $2 = space-separated scopes
+  local RES_SP; RES_SP=$(az ad sp show --id "$1" --query id -o tsv)
+  local EXISTING; EXISTING=$(az rest --method get --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants?\$filter=clientId eq '$SP_OBJ' and resourceId eq '$RES_SP'" --query "value[0].id" -o tsv)
+  if [ -n "$EXISTING" ]; then
+    az rest --method patch --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants/$EXISTING" --headers 'Content-Type=application/json' --body "{\"scope\":\"$2\"}"
+  else
+    az rest --method post --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants" --headers 'Content-Type=application/json' \
+      --body "{\"clientId\":\"$SP_OBJ\",\"consentType\":\"AllPrincipals\",\"resourceId\":\"$RES_SP\",\"scope\":\"$2\"}" > /dev/null
+  fi
+}
+grant $GRAPH "openid profile offline_access Sites.Selected"
+grant $SQL "user_impersonation"
+echo "Admin consent granted (delegated only)"
 az ad sp update --id "$SP_OBJ" --set appRoleAssignmentRequired=true
 ME=$(az ad signed-in-user show --query id -o tsv)
 for u in "$ME" "${PERSONAS[@]}"; do
