@@ -1,0 +1,74 @@
+# Deploy the P2P bot to its Function app and set its app settings. Manual only: Joel approves every run
+# in the p2p-<env>-infra environment. Signs in with GitHub OIDC (no keys). Settings come from endpoints/p2p-bot/settings.json.
+name: Deploy P2P bot
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev]
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-p2p-bot-${{ inputs.env }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: p2p-${{ inputs.env }}-infra
+    env:
+      ENV: ${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python3 -m unittest discover -s test -p 'test_*.py' 2>&1 | tail -5
+      - name: Read settings
+        id: cfg
+        run: |
+          python3 - "$ENV" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          s = json.load(open("endpoints/p2p-bot/settings.json"))[sys.argv[1]]
+          for k, v in s.items():
+              print(f"{k}={v}")
+          PY
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy to Azure Functions
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ steps.cfg.outputs.functionApp }}
+          package: endpoints/p2p-bot
+          sku: flexconsumption
+          remote-build: true
+      - name: App settings
+        env:
+          C: ${{ toJSON(steps.cfg.outputs) }}
+        run: |
+          o() { echo "$C" | python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
+          az functionapp config appsettings set -g "$(o resourceGroup)" -n "$(o functionApp)" --output none --settings \
+            CONNECTIONS__SERVICE_CONNECTION__SETTINGS__AUTHTYPE=UserManagedIdentity \
+            CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID="$(o botIdentityClientId)" \
+            CONNECTIONS__SERVICE_CONNECTION__SETTINGS__TENANTID="$(o tenantId)" \
+            CONNECTIONS__OBO__SETTINGS__AUTHTYPE=FederatedCredentials \
+            CONNECTIONS__OBO__SETTINGS__CLIENTID="$(o signInAppClientId)" \
+            CONNECTIONS__OBO__SETTINGS__TENANTID="$(o tenantId)" \
+            CONNECTIONS__OBO__SETTINGS__FEDERATEDCLIENTID="$(o botIdentityClientId)" \
+            CONNECTIONSMAP__0__SERVICEURL='*' CONNECTIONSMAP__0__CONNECTION=SERVICE_CONNECTION \
+            AGENTAPPLICATION__USERAUTHORIZATION__HANDLERS__P2P__SETTINGS__AZUREBOTOAUTHCONNECTIONNAME="$(o oauthConnection)" \
+            AGENTAPPLICATION__USERAUTHORIZATION__HANDLERS__P2P__SETTINGS__OBOCONNECTIONNAME=OBO \
+            SQL_SERVER="$(o sqlServer)" SQL_DATABASE="$(o sqlDatabase)"
+          echo "Deployed the P2P bot to $(o functionApp) ($ENV)." >> "$GITHUB_STEP_SUMMARY"
