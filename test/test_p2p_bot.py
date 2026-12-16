@@ -32,5 +32,13 @@ class Helpers(unittest.TestCase):
         self.assertEqual(helpers.command_of(None), "")
 
 
+class HostConfig(unittest.TestCase):
+    def test_route_prefix_is_empty(self):
+        # AsgiFunctionApp registers route "/{*route}"; with the default "api" prefix that becomes
+        # "api//{*route}", which crashes the Functions host at startup (seen 2026-12-16).
+        host = json.load(open(os.path.join(ROOT, "endpoints", "p2p-bot", "host.json")))
+        self.assertEqual(host["extensions"]["http"]["routePrefix"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
