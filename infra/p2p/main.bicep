@@ -30,6 +30,8 @@ param keyVaultName string
 param botName string = 'bot-p2p-${env}'
 param botIdentityName string = 'id-p2p-bot-${env}'
 param sqlServerName string
+@description('Region for Azure SQL. East US 2 was not accepting new SQL servers on 2026-12-16 (RegionDoesNotAllowProvisioning).')
+param sqlLocation string = location
 param sqlDatabaseName string = 'sqldb-p2p-${env}'
 param logWorkspaceName string = 'log-p2p-${env}-eus2-001'
 param appInsightsName string = 'appi-p2p-${env}-eus2-001'
@@ -219,7 +221,7 @@ resource teamsChannel 'Microsoft.BotService/botServices/channels@2022-09-15' = {
 // what each person sees. No SQL passwords exist: Entra-only authentication.
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
   name: sqlServerName
-  location: location
+  location: sqlLocation
   tags: tags
   properties: {
     minimalTlsVersion: '1.2'
@@ -246,7 +248,7 @@ resource sqlAllowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01' = {
 resource sqlDb 'Microsoft.Sql/servers/databases@2023-08-01' = {
   parent: sqlServer
   name: sqlDatabaseName
-  location: location
+  location: sqlLocation
   tags: tags
   sku: { name: 'GP_S_Gen5', tier: 'GeneralPurpose', family: 'Gen5', capacity: 2 }
   properties: {

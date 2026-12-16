@@ -28,6 +28,7 @@ Teams user ──SSO──▶ Azure Bot (F0) ──▶ Function app (bot, Agents
 - **Firewall "Allow Azure services"**: Flex Consumption has no fixed outbound IP. Access is still Entra-only and row-level security limits each user.
 
 ## One-time setup per environment (Joel, by hand, once)
+0. Subscription (once, as Owner): `az provider register --namespace Microsoft.BotService` (new subscriptions are not registered for Azure Bot).
 1. Resource group `rg-p2p-<env>` in East US 2 with the 5 tags (`workload=p2p-agent`, `env`, `owner`, `costCenter`, `dataClassification=demo-fictional`).
 2. User-assigned identity `id-github-p2p-<env>-infra` (in that resource group) with a federated credential: GitHub, repo `unowho13/applied-ai-agents`, entity **Environment** `p2p-<env>-infra`.
 3. On `rg-p2p-<env>`, give that identity **Contributor** and **Role Based Access Control Administrator**, the second limited by condition to: Storage Blob Data Owner, Key Vault Secrets User, Key Vault Secrets Officer, Monitoring Metrics Publisher, Website Contributor.

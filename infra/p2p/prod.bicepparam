@@ -16,6 +16,9 @@ param storageName = 'stp2pprod1187'
 param keyVaultName = 'kv-p2p-prod-1187'
 param sqlServerName = 'sql-p2p-prod-1187'
 
+// East US 2 refused new SQL servers (2026-12-16); Central US is in the subscription's allowed regions.
+param sqlLocation = 'centralus'
+
 param budgetStartDate = '2026-12-01'
 
 // Supplied by infra-p2p.yml:
