@@ -103,7 +103,7 @@ sleep 10   # new service principals take a moment to be usable for consent
 # fails in Cloud Shell: its token audience is not supported by the Cloud Shell managed identity.)
 grant() { # $1 = resource appId, $2 = space-separated scopes
   local RES_SP; RES_SP=$(az ad sp show --id "$1" --query id -o tsv)
-  local EXISTING; EXISTING=$(az rest --method get --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants?\$filter=clientId eq '$SP_OBJ' and resourceId eq '$RES_SP'" --query "value[0].id" -o tsv)
+  local EXISTING; EXISTING=$(az rest --method get --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants?\$filter=clientId%20eq%20'$SP_OBJ'%20and%20resourceId%20eq%20'$RES_SP'" --query "value[0].id" -o tsv)
   if [ -n "$EXISTING" ]; then
     az rest --method patch --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants/$EXISTING" --headers 'Content-Type=application/json' --body "{\"scope\":\"$2\"}"
   else
