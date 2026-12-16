@@ -1,0 +1,39 @@
+# Agent #2 infrastructure: P2P Internal Azure Agent
+
+A permission-aware Teams agent over the Corvane procure-to-pay demo data (Azure SQL + SharePoint). Built as a
+**custom engine agent** (Microsoft 365 Agents SDK) so the signed-in user's identity reaches the data: Teams does
+not forward the user's token to Foundry-published agents, so the bot does the on-behalf-of (OBO) exchange itself.
+
+```
+Teams user ──SSO──▶ Azure Bot (F0) ──▶ Function app (bot, Agents SDK) ──model call──▶ Foundry project (rg-agents-<env>, reused)
+                                          │ OBO token as the user
+                                          ├──▶ Azure SQL (row-level security decides rows)
+                                          └──▶ SharePoint via Graph, delegated Sites.Selected (site grant ∩ user's own access)
+```
+
+| What | Where |
+|---|---|
+| Function app, bot identity, Azure Bot + Teams channel, Azure SQL (free offer), Key Vault, monitoring, roles, $5 budget | `main.bicep` |
+| Names, region, tags | `<env>.bicepparam` |
+| Admin object ID + sign-in name, deploy principal ID | GitHub variables in environment `p2p-<env>-infra` |
+| Foundry access for this agent (reuses the site assistant's model deployment) | `infra/main.bicep` param `foundryConsumerIds` (agents stack) |
+| Sign-in app registration (SSO + OBO), OAuth connection | Later step (script run by Joel; not in the GitHub identity's reach) |
+| SQL schema, data, users, row-level security | Later step |
+
+## Why the design choices
+- **Own resource group per env**: separate budget, blast radius and deploy identity from the site assistant.
+- **Reused Foundry deployment**: the subscription's gpt-4.1-mini quota (200K TPM) is fully used by the site assistant (dev 100K + prod 100K).
+- **No secrets**: the bot authenticates as a user-assigned managed identity; SQL is Entra-only (no passwords).
+- **SQL free offer** with `AutoPause` when the monthly free amount runs out, so the database never bills.
+- **Firewall "Allow Azure services"**: Flex Consumption has no fixed outbound IP. Access is still Entra-only and row-level security limits each user.
+
+## One-time setup per environment (Joel, by hand, once)
+1. Resource group `rg-p2p-<env>` in East US 2 with the 5 tags (`workload=p2p-agent`, `env`, `owner`, `costCenter`, `dataClassification=demo-fictional`).
+2. User-assigned identity `id-github-p2p-<env>-infra` (in that resource group) with a federated credential: GitHub, repo `unowho13/applied-ai-agents`, entity **Environment** `p2p-<env>-infra`.
+3. On `rg-p2p-<env>`, give that identity **Contributor** and **Role Based Access Control Administrator**, the second limited by condition to: Storage Blob Data Owner, Key Vault Secrets User, Key Vault Secrets Officer, Monitoring Metrics Publisher, Website Contributor.
+4. GitHub environment `p2p-<env>-infra`: required reviewer (you), `main` branch only; variables `AZURE_CLIENT_ID` (the identity's client ID), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `ADMIN_OBJECT_ID` (your user object ID), `ADMIN_LOGIN` (your UPN), `DEPLOY_PRINCIPAL_ID` (empty for now); secret `BUDGET_EMAILS`.
+
+## Running it
+Actions > Infra P2P (Bicep) > Run workflow > env + mode. Always run **what-if** first and read it; **apply** waits for the reviewer.
+
+After the first apply: copy `functionPrincipalId` from the outputs into `foundryConsumerIds` in `infra/<env>.bicepparam` (agents stack) and run that stack's what-if/apply, so the bot can call the shared model.

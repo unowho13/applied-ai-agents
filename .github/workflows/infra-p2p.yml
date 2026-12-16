@@ -1,0 +1,82 @@
+# Infrastructure as code for agent #2, the P2P Internal Azure Agent (infra/p2p/main.bicep).
+# - Pull requests: compile the Bicep and both parameter files (no Azure sign-in).
+# - Manual run: what-if (shows every change, creates nothing), or apply.
+#   Runs in GitHub environment p2p-<env>-infra with its own Azure identity (id-github-p2p-<env>-infra:
+#   Contributor + limited role granting on rg-p2p-<env> only) and a required reviewer.
+name: Infra P2P (Bicep)
+
+on:
+  pull_request:
+    paths: ["infra/p2p/**", ".github/workflows/infra-p2p.yml"]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev, prod]
+        default: dev
+      mode:
+        description: what-if only shows changes; apply makes them
+        type: choice
+        options: [what-if, apply]
+        default: what-if
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compile Bicep and parameter files
+        run: |
+          az bicep install
+          az bicep build --file infra/p2p/main.bicep --stdout > /dev/null
+          az bicep build-params --file infra/p2p/dev.bicepparam --stdout > /dev/null
+          az bicep build-params --file infra/p2p/prod.bicepparam --stdout > /dev/null
+          echo "P2P Bicep compiles." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: p2p-${{ inputs.env }}-infra
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: infra-p2p-${{ inputs.env }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: What-if / apply
+        env:
+          ENV: ${{ inputs.env }}
+          MODE: ${{ inputs.mode }}
+          RG: rg-p2p-${{ inputs.env }}
+          ADMIN: ${{ vars.ADMIN_OBJECT_ID }}
+          ADMIN_LOGIN: ${{ vars.ADMIN_LOGIN }}
+          DEPLOYER: ${{ vars.DEPLOY_PRINCIPAL_ID }}
+          EMAILS: ${{ secrets.BUDGET_EMAILS }}
+        run: |
+          set -euo pipefail
+          EMAILS_JSON=$(python3 -c "import json,os; print(json.dumps([e.strip() for e in os.environ['EMAILS'].split(',') if e.strip()]))")
+          ARGS=(--resource-group "$RG" --parameters "infra/p2p/$ENV.bicepparam"
+                --parameters adminObjectId="$ADMIN" adminLogin="$ADMIN_LOGIN" deployPrincipalId="$DEPLOYER"
+                --parameters budgetEmails="$EMAILS_JSON")
+          if [ "$MODE" = "apply" ]; then
+            az deployment group create --name "infra-p2p-$ENV-${GITHUB_RUN_ID}" "${ARGS[@]}" \
+              --query properties.outputs -o json | tee outputs.json
+            echo "Applied. Outputs:" >> "$GITHUB_STEP_SUMMARY"
+            sed 's/^/    /' outputs.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            az deployment group what-if "${ARGS[@]}" --result-format FullResourcePayloads | tee whatif.txt
+            { echo '```'; sed 's/\x1b\[[0-9;]*m//g' whatif.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
