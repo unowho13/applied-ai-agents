@@ -28,6 +28,7 @@ Teams user ──SSO──▶ Azure Bot (F0) ──▶ Function app (bot, Agents
 - **Firewall "Allow Azure services"**: Flex Consumption has no fixed outbound IP. Access is still Entra-only and row-level security limits each user.
 
 ## One-time setup per environment (Joel, by hand, once)
+0. Subscription (once, as Owner): `az provider register --namespace Microsoft.BotService` (new subscriptions are not registered for Azure Bot).
 1. Resource group `rg-p2p-<env>` in East US 2 with the 5 tags (`workload=p2p-agent`, `env`, `owner`, `costCenter`, `dataClassification=demo-fictional`).
 2. User-assigned identity `id-github-p2p-<env>-infra` (in that resource group) with a federated credential: GitHub, repo `unowho13/applied-ai-agents`, entity **Environment** `p2p-<env>-infra`.
 3. On `rg-p2p-<env>`, give that identity **Contributor** and **Role Based Access Control Administrator**, the second limited by condition to: Storage Blob Data Owner, Key Vault Secrets User, Key Vault Secrets Officer, Monitoring Metrics Publisher, Website Contributor.
@@ -37,3 +38,11 @@ Teams user ──SSO──▶ Azure Bot (F0) ──▶ Function app (bot, Agents
 Actions > Infra P2P (Bicep) > Run workflow > env + mode. Always run **what-if** first and read it; **apply** waits for the reviewer.
 
 After the first apply: copy `functionPrincipalId` from the outputs into `foundryConsumerIds` in `infra/<env>.bicepparam` (agents stack) and run that stack's what-if/apply, so the bot can call the shared model.
+
+## Sign-in app registration (Joel, once per environment, after the first apply)
+In Azure Cloud Shell (Bash), signed in as Global Admin:
+```
+curl -fsSLO https://raw.githubusercontent.com/unowho13/applied-ai-agents/main/infra/p2p/register-bot-app.sh
+bash register-bot-app.sh dev
+```
+Creates `p2p-agent-<env>`: Teams SSO (`api://botid-<bot identity client ID>`), delegated Graph Sites.Selected + Azure SQL user_impersonation (admin-consented), a federated credential trusting the bot's managed identity (no client secret), and assignment required with only the admin + 5 personas. Read the script before running it.
