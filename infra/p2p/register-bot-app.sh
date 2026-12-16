@@ -49,20 +49,21 @@ APP_OBJ=$(az ad app show --id "$APP_ID" --query id -o tsv)
 # 2. Expose the API for Teams SSO: api://botid-<bot client id>, scope access_as_user, Teams clients pre-authorized
 SCOPE_ID=$(az ad app show --id "$APP_ID" --query "api.oauth2PermissionScopes[?value=='access_as_user'].id | [0]" -o tsv)
 [ -n "$SCOPE_ID" ] || SCOPE_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
-PREAUTH=$(for c in "${TEAMS_CLIENTS[@]}"; do printf '{"appId":"%s","delegatedPermissionIds":["%s"]},' "$c" "$SCOPE_ID"; done)
-az rest --method patch --url "https://graph.microsoft.com/v1.0/applications/$APP_OBJ" --headers 'Content-Type=application/json' --body "{
-  \"identifierUris\": [\"api://botid-$BOT_CLIENT_ID\"],
-  \"api\": {
-    \"requestedAccessTokenVersion\": 2,
-    \"oauth2PermissionScopes\": [{
+SCOPE_JSON="{
       \"id\": \"$SCOPE_ID\", \"value\": \"access_as_user\", \"type\": \"User\", \"isEnabled\": true,
       \"adminConsentDisplayName\": \"Use the P2P agent as you\",
       \"adminConsentDescription\": \"Lets Teams sign you in to the P2P agent, which then reads only the data you may see.\",
       \"userConsentDisplayName\": \"Use the P2P agent as you\",
       \"userConsentDescription\": \"Lets Teams sign you in to the P2P agent, which then reads only the data you may see.\"
-    }],
-    \"preAuthorizedApplications\": [${PREAUTH%,}]
-  }
+    }"
+# Graph rejects pre-authorizing a scope in the same call that creates it, so: (a) URI + scope, then (b) pre-authorize.
+az rest --method patch --url "https://graph.microsoft.com/v1.0/applications/$APP_OBJ" --headers 'Content-Type=application/json' --body "{
+  \"identifierUris\": [\"api://botid-$BOT_CLIENT_ID\"],
+  \"api\": { \"requestedAccessTokenVersion\": 2, \"oauth2PermissionScopes\": [$SCOPE_JSON] }
+}"
+PREAUTH=$(for c in "${TEAMS_CLIENTS[@]}"; do printf '{"appId":"%s","delegatedPermissionIds":["%s"]},' "$c" "$SCOPE_ID"; done)
+az rest --method patch --url "https://graph.microsoft.com/v1.0/applications/$APP_OBJ" --headers 'Content-Type=application/json' --body "{
+  \"api\": { \"preAuthorizedApplications\": [${PREAUTH%,}] }
 }"
 echo "Exposed api://botid-$BOT_CLIENT_ID (access_as_user), Teams clients pre-authorized"
 
