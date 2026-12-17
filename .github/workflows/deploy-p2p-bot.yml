@@ -78,7 +78,7 @@ jobs:
             PROJECT_ENDPOINT="$(o projectEndpoint)" MODEL_DEPLOYMENT="$(o modelDeployment)" \
             USAGE_BLOB_ENDPOINT="$(o usageBlobEndpoint)" DATA_AS_OF="$(o dataAsOf)" \
             DAILY_CAP_USD="$(o dailyCapUsd)" USER_DAILY_QUESTIONS="$(o userDailyQuestions)" \
-            LAST_CHECKIN="$(date -u +%F)"
+            SHAREPOINT_SITE="$(o sharepointSite)" LAST_CHECKIN="$(date -u +%F)"
           # Kill switch: P2P_ENABLED is never set here, so a redeploy can't silently turn a stopped agent back on.
           # Turn off: az functionapp config appsettings set ... --settings P2P_ENABLED=false (see endpoints/p2p-bot/README.md)
           echo "Deployed the P2P bot to $(o functionApp) ($ENV)." >> "$GITHUB_STEP_SUMMARY"

@@ -8,3 +8,4 @@ mssql-python~=1.19
 azure-identity
 azure-storage-blob
 azure-ai-projects~=2.12
+pypdf~=7.4

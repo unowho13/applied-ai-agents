@@ -13,6 +13,7 @@
     "usageBlobEndpoint": "https://stp2pdev1187.blob.core.windows.net",
     "dataAsOf": "2026-11-30",
     "dailyCapUsd": "0.50",
-    "userDailyQuestions": "40"
+    "userDailyQuestions": "40",
+    "sharepointSite": "hillslab.sharepoint.com:/sites/corvane-procurement-dev"
   }
 }

@@ -23,6 +23,7 @@ os.environ.update({
     "AGENTAPPLICATION__USERAUTHORIZATION__HANDLERS__P2P__SETTINGS__OBOCONNECTIONNAME": "OBO",
     "SQL_SERVER": "localhost", "SQL_DATABASE": "smoke", "PROJECT_ENDPOINT": "https://example.invalid/api/projects/x",
     "USAGE_BLOB_ENDPOINT": "https://example.invalid", "LAST_CHECKIN": "2026-12-17",
+    "SHAREPOINT_SITE": "example.sharepoint.com:/sites/smoke",
 })
 
 import function_app  # noqa: E402  the real entry point
@@ -49,7 +50,8 @@ def main():
     assert status == 401, f"/api/messages without a token answered {status}, expected 401"
     host = json.load(open(os.path.join(APP_DIR, "host.json")))
     assert host["extensions"]["http"]["routePrefix"] == "", "host.json routePrefix must be empty"
-    assert len(tools.model_tools()) == len(tools.SPECS)
+    assert len(agent.all_tools()) == len(tools.SPECS) + 2
+    import pypdf  # noqa: F401  needed to read contract and invoice PDFs
     bot._guard()  # instructions load and the guard builds
     print("smoke ok: app starts, /api/messages answers 401 without a token, tools and guard load")
 

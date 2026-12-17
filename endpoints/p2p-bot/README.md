@@ -14,7 +14,8 @@ Teams (SSO) -> Azure Bot -> Function app (this code) -> gpt-4.1-mini (Foundry, s
 |---|---|
 | `bot.py` | Teams turn handling, sign-in, kill switch and caps, logging (no question text) |
 | `agent.py` | Model loop: up to 6 model calls and 10 tool runs per question, cost per question |
-| `tools.py` | 12 fixed tools; every filter validated and bound as a parameter, no free-form SQL |
+| `tools.py` | 12 fixed SQL tools; every filter validated and bound as a parameter, no free-form SQL |
+| `docs.py` | 2 SharePoint tools (list policies, read a document) through Microsoft Graph as the user |
 | `guard.py` | Output checks: instruction leaks, links/images, amounts not found in tool results, length |
 | `limits.py` | Kill switch, 90-day dead-man switch, daily cost cap, per-person question cap |
 | `instructions.md` | The model's instructions (`{AS_OF}` is the demo data's "today") |
@@ -24,6 +25,8 @@ Teams (SSO) -> Azure Bot -> Function app (this code) -> gpt-4.1-mini (Foundry, s
 
 - **SQL rows:** the database (`p2p.PurchasingAccess` security policy). The bot never chooses a scope, so a
   prompt injection or a bug in the bot can't widen it. Admin steps: `infra/p2p/README.md`.
+- **SharePoint documents:** SharePoint's own permissions, through a Graph token for the person (delegated
+  Sites.Selected). A missing document and one the person can't open get the same answer.
 - **Vendors:** the Vendor table has no RLS yet, so `find_vendors` only returns vendors that appear in rows the
   person can already see. Moving this into the database is a backlog item.
 - **Read-only:** the `p2p_reader` role has SELECT only, and the tools only contain SELECT statements.
@@ -60,5 +63,7 @@ Fields: tools called (names only), model calls, tokens, cost, day total, guard f
 
 - `python3 -m unittest discover -s test -p 'test_p2p*.py'` runs the tools against the generated demo data in
   SQLite with row-level security emulated per persona, and checks results against the answer key.
+- `infra/p2p/persona-check.py` signs in as a persona on the admin's PC and runs the real SQL and SharePoint
+  tools with that person's tokens against dev, compared with the answer key (no model, no cost).
 - `test/p2p_bot_smoke.py` starts the real app with its real dependencies; the deploy workflow runs it before
   anything is deployed.

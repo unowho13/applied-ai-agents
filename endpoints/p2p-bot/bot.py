@@ -18,6 +18,7 @@ from microsoft_agents.hosting.core import (AgentApplication, Authorization, Memo
 from microsoft_agents.hosting.fastapi import CloudAdapter
 
 import agent
+import docs
 import limits
 import sqlaccess
 from guard import Guard
@@ -128,10 +129,13 @@ async def ask(context: TurnContext, user_token):
         if not question:
             return
         await context.send_activity(Activity(type="typing"))
+        # Two on-behalf-of tokens for the same person: one for SQL, one for SharePoint (Graph).
         ex = await APP.auth.exchange_token(context, [sqlaccess.SQL_SCOPE], HANDLER)
+        gx = await APP.auth.exchange_token(context, [docs.GRAPH_SCOPE], HANDLER)
         db = sqlaccess.UserDb(ex.token)
+        graph = lambda: docs.Graph(environ["SHAREPOINT_SITE"], gx.token)  # noqa: E731
         try:
-            text, usage = await asyncio.to_thread(agent.answer, question, _model(), MODEL, db.cursor, AS_OF)
+            text, usage = await asyncio.to_thread(agent.answer, question, _model(), MODEL, db.cursor, AS_OF, graph)
         finally:
             db.close()
         reply, flags = _guard().apply(text, usage.evidence)

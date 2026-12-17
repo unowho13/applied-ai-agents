@@ -9,6 +9,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import date
 
+import docs
 import tools
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,15 +57,20 @@ def _clip(s):
                        "partial": s[:MAX_TOOL_CHARS - 200]})
 
 
-def answer(question, client, model, cursor_factory, as_of: date, max_output_tokens=700):
-    """Answer one question. cursor_factory() returns a DB-API cursor on the user's own connection (opened lazily,
-    so questions that need no data never touch SQL). Returns (text, Usage)."""
+def all_tools():
+    return tools.model_tools() + docs.model_tools()
+
+
+def answer(question, client, model, cursor_factory, as_of: date, graph_factory=None, max_output_tokens=700):
+    """Answer one question. cursor_factory() returns a DB-API cursor on the user's own connection and
+    graph_factory() a Graph client with the user's own token; both are opened lazily, only when the model asks
+    for data. Returns (text, Usage)."""
     usage = Usage()
-    cur = None
+    cur = graph = None
     items = [{"role": "user", "content": question}]
     sys_text = instructions(as_of)
     for _ in range(MAX_ROUNDS):
-        r = client.responses.create(model=model, instructions=sys_text, input=items, tools=tools.model_tools(),
+        r = client.responses.create(model=model, instructions=sys_text, input=items, tools=all_tools(),
                                     store=False, max_output_tokens=max_output_tokens, temperature=0)
         usage.model_calls += 1
         usage.add(getattr(r, "usage", None))
@@ -82,9 +88,16 @@ def answer(question, client, model, cursor_factory, as_of: date, max_output_toke
                     args = json.loads(c.arguments or "{}")
                 except ValueError:
                     args = None
-                if cur is None and c.name in tools.SPECS:
-                    cur = cursor_factory()
-                out = tools.run(c.name, args, cur, as_of) if args is not None else json.dumps({"error": "arguments were not valid JSON"})
+                if args is None:
+                    out = json.dumps({"error": "arguments were not valid JSON"})
+                elif c.name in docs.SPECS:
+                    if graph is None and graph_factory is not None:
+                        graph = graph_factory()
+                    out = docs.run(c.name, args, graph) if graph is not None else json.dumps({"error": "documents are not available"})
+                else:
+                    if cur is None and c.name in tools.SPECS:
+                        cur = cursor_factory()
+                    out = tools.run(c.name, args, cur, as_of)
             out = _clip(out)
             usage.evidence.append(out)
             items.append({"type": "function_call_output", "call_id": c.call_id, "output": out})

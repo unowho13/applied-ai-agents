@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "endpoints", "p2p-bot"))
 sys.path.insert(0, os.path.join(ROOT, "demo-data", "procure-to-pay"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent  # noqa: E402
+import docs  # noqa: E402
 import generate as gen  # noqa: E402
 import guard  # noqa: E402
 import limits  # noqa: E402
@@ -168,6 +169,89 @@ class Tools(unittest.TestCase):
         for s in specs:
             self.assertEqual(s["type"], "function")
             self.assertFalse(s["parameters"]["additionalProperties"])
+
+
+class FakeSharePoint:
+    """Graph for the generated SharePoint folder, with the grants from permissions.csv. The token is the UPN."""
+
+    def __init__(self, root, personas):
+        import csv
+        self.root = root
+        self.finance = {p["Upn"].lower() for p in personas if p["PersonaId"] == "finance"}
+        self.folders = {}
+        with open(os.path.join(root, "permissions.csv"), newline="") as fh:
+            for row in csv.DictReader(fh):
+                if "/" in row["Path"]:
+                    self.folders.setdefault(row["GrantTo"].lower(), []).append(row["Path"])
+
+    def can(self, upn, path):
+        lib = path.split("/")[0]
+        return lib == "Policies" or upn in self.finance or any(path.startswith(f + "/") for f in self.folders.get(upn, []))
+
+    def fetch(self, url, token):
+        import urllib.parse
+        u = urllib.parse.unquote(url[len(docs.GRAPH):])
+        upn = token.lower()
+        if u.startswith("/sites/S/drives"):
+            libs = ["Policies"] + (["Contracts", "Invoices"] if upn in self.finance else [])
+            return 200, json.dumps({"value": [{"id": x, "name": x} for x in libs]}).encode()
+        if u.startswith("/sites/S/lists/"):
+            lib = u.split("/")[4]
+            ok = any(f.startswith(lib + "/") for f in self.folders.get(upn, []))
+            return (200, json.dumps({"id": lib}).encode()) if ok else (403, b"")
+        if u.startswith("/sites/"):
+            return 200, b'{"id": "S"}'
+        if u.startswith("/drives/Policies/root/children"):
+            names = sorted(os.listdir(os.path.join(self.root, "Policies")))
+            return 200, json.dumps({"value": [{"name": n, "file": {}} for n in names]}).encode()
+        if ":/content" in u:
+            lib, rest = u[len("/drives/"):].split("/root:/", 1)
+            path = lib + "/" + rest[: -len(":/content")]
+            f = os.path.join(self.root, *path.split("/"))
+            if not self.can(upn, path):
+                return 403, b""
+            return (200, open(f, "rb").read()) if os.path.exists(f) else (404, b"")
+        return 404, b""
+
+
+class Docs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = tempfile.mkdtemp()
+        _, key = gen.generate(out)
+        cls.p = {p["PersonaId"]: p for p in key["personas"]}
+        cls.sp = FakeSharePoint(os.path.join(out, "sharepoint"), key["personas"])
+        import csv
+        with open(os.path.join(out, "csv", "Contract.csv"), newline="") as fh:
+            cls.contracts = {r["EntityId"] + "-" + r["DeptId"]: r["DocumentPath"] for r in csv.DictReader(fh) if r["DocumentPath"]}
+
+    def read(self, pid, tool, **args):
+        g = docs.Graph("S", self.p[pid]["Upn"], fetch=self.sp.fetch)
+        return json.loads(docs.run(tool, args, g))
+
+    def test_everyone_reads_policies(self):
+        for pid in self.p:
+            pols = self.read(pid, "list_policies")["policies"]
+            self.assertEqual(len(pols), 6)
+        r = self.read("employee", "read_document", path=pols[1]["path"])
+        self.assertIn("approval", r["text"].lower())
+
+    def test_contract_access_follows_sharepoint_permissions(self):
+        de_mfg, us_its = self.contracts["DE-MFG"], self.contracts["US-ITS"]
+        self.assertNotEqual(self.read("mfg-manager-de", "read_document", path=de_mfg).get("error"), docs.NO_ACCESS)
+        self.assertEqual(self.read("mfg-manager-de", "read_document", path=us_its)["error"], docs.NO_ACCESS)
+        self.assertNotEqual(self.read("it-director", "read_document", path=us_its).get("error"), docs.NO_ACCESS)
+        self.assertEqual(self.read("employee", "read_document", path=de_mfg)["error"], docs.NO_ACCESS)
+        self.assertNotEqual(self.read("finance", "read_document", path=us_its).get("error"), docs.NO_ACCESS)
+
+    def test_missing_and_forbidden_look_the_same(self):
+        missing = self.read("mfg-manager-de", "read_document", path="Contracts/Manufacturing/DE/CTR-DE-9999_V1.pdf")
+        forbidden = self.read("mfg-manager-de", "read_document", path=self.contracts["US-ITS"])
+        self.assertEqual(missing, forbidden)
+
+    def test_bad_paths_are_rejected(self):
+        for bad in ("../secrets.docx", "Policies/../Contracts/x.pdf", "Other/x.pdf", "Policies/x.exe", "https://evil/x.pdf"):
+            self.assertIn("path must look like", self.read("finance", "read_document", path=bad)["error"], bad)
 
 
 class Guard(unittest.TestCase):
