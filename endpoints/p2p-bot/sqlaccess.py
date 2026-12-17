@@ -27,3 +27,29 @@ def who_am_i(token):
         return user, pos
     finally:
         conn.close()
+
+
+class UserDb:
+    """Lazy per-question connection as the user: opened only when the model first asks for data, closed after.
+    The first connect after the serverless database auto-pauses can fail while it wakes, so it retries once."""
+
+    def __init__(self, token, connect=None):
+        self.token, self.conn = token, None
+        self._connect = connect or connect_as_user
+
+    def cursor(self):
+        if self.conn is None:
+            try:
+                self.conn = self._connect(self.token)
+            except Exception:
+                import time
+                time.sleep(5)
+                self.conn = self._connect(self.token)
+        return self.conn.cursor()
+
+    def close(self):
+        if self.conn is not None:
+            try:
+                self.conn.close()
+            finally:
+                self.conn = None

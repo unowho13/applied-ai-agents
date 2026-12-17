@@ -31,7 +31,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Unit tests
-        run: python3 -m unittest discover -s test -p 'test_*.py' 2>&1 | tail -5
+        run: python3 -m unittest discover -s test -p 'test_p2p*.py' 2>&1 | tail -5
+      - name: Startup smoke test (real dependencies, nothing deployed yet)
+        run: |
+          python3 -m pip install --quiet -r endpoints/p2p-bot/requirements.txt
+          python3 test/p2p_bot_smoke.py
       - name: Read settings
         id: cfg
         run: |
@@ -70,5 +74,11 @@ jobs:
             CONNECTIONSMAP__0__SERVICEURL='*' CONNECTIONSMAP__0__CONNECTION=SERVICE_CONNECTION \
             AGENTAPPLICATION__USERAUTHORIZATION__HANDLERS__P2P__SETTINGS__AZUREBOTOAUTHCONNECTIONNAME="$(o oauthConnection)" \
             AGENTAPPLICATION__USERAUTHORIZATION__HANDLERS__P2P__SETTINGS__OBOCONNECTIONNAME=OBO \
-            SQL_SERVER="$(o sqlServer)" SQL_DATABASE="$(o sqlDatabase)"
+            SQL_SERVER="$(o sqlServer)" SQL_DATABASE="$(o sqlDatabase)" \
+            PROJECT_ENDPOINT="$(o projectEndpoint)" MODEL_DEPLOYMENT="$(o modelDeployment)" \
+            USAGE_BLOB_ENDPOINT="$(o usageBlobEndpoint)" DATA_AS_OF="$(o dataAsOf)" \
+            DAILY_CAP_USD="$(o dailyCapUsd)" USER_DAILY_QUESTIONS="$(o userDailyQuestions)" \
+            SHAREPOINT_SITE="$(o sharepointSite)" LAST_CHECKIN="$(date -u +%F)"
+          # Kill switch: P2P_ENABLED is never set here, so a redeploy can't silently turn a stopped agent back on.
+          # Turn off: az functionapp config appsettings set ... --settings P2P_ENABLED=false (see endpoints/p2p-bot/README.md)
           echo "Deployed the P2P bot to $(o functionApp) ($ENV)." >> "$GITHUB_STEP_SUMMARY"

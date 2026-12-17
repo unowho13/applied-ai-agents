@@ -5,3 +5,7 @@ microsoft-agents-hosting-fastapi~=1.11
 microsoft-agents-authentication-msal~=1.11
 microsoft-agents-activity~=1.11
 mssql-python~=1.19
+azure-identity
+azure-storage-blob
+azure-ai-projects~=2.12
+pypdf~=7.4
