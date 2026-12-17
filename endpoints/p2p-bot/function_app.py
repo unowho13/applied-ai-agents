@@ -7,9 +7,10 @@ from fastapi import FastAPI, Request
 from microsoft_agents.hosting.fastapi import JwtAuthorizationMiddleware, start_agent_process
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bot import ADAPTER, APP  # noqa: E402
+from bot import ADAPTER, APP, cfg  # noqa: E402
 
 api = FastAPI()
+api.state.agent_configuration = cfg  # token validation settings (the bot identity)
 api.add_middleware(JwtAuthorizationMiddleware)
 
 
