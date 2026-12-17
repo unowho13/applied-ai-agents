@@ -204,6 +204,11 @@ class FakeSharePoint:
         if u.startswith("/drives/Policies/root/children"):
             names = sorted(os.listdir(os.path.join(self.root, "Policies")))
             return 200, json.dumps({"value": [{"name": n, "file": {}} for n in names]}).encode()
+        if "/root:/" in u and ":/content" not in u:
+            lib, rest = u[len("/drives/"):].split("/root:/", 1)
+            path = lib + "/" + rest.split("?")[0]
+            ok = self.can(upn, path) and os.path.exists(os.path.join(self.root, *path.split("/")))
+            return (200, json.dumps({"name": path, "webUrl": "https://sp.example/" + path}).encode()) if ok else (404, b"")
         if ":/content" in u:
             lib, rest = u[len("/drives/"):].split("/root:/", 1)
             path = lib + "/" + rest[: -len(":/content")]
@@ -235,6 +240,7 @@ class Docs(unittest.TestCase):
             self.assertEqual(len(pols), 6)
         r = self.read("employee", "read_document", path=pols[1]["path"])
         self.assertIn("approval", r["text"].lower())
+        self.assertTrue(r["webUrl"].startswith("https://"))
 
     def test_contract_access_follows_sharepoint_permissions(self):
         de_mfg, us_its = self.contracts["DE-MFG"], self.contracts["US-ITS"]
@@ -268,6 +274,19 @@ class Guard(unittest.TestCase):
         reply, flags = self.g.apply("See https://evil.example/x and ![x](http://a/b.png) or [click](http://c)", [])
         self.assertNotIn("http", reply)
         self.assertEqual(flags["links"], 3)
+
+    def test_only_sharepoint_source_links_survive(self):
+        g = guard.Guard(agent.instructions(AS_OF), link_host="hillslab.sharepoint.com")
+        ok = "Source: [POL-001](https://hillslab.sharepoint.com/sites/x/Policies/POL-001%20Global.docx)"
+        reply, flags = g.apply(ok + " and [x](https://hillslab.sharepoint.com.evil.io/a) and https://evil.example", [])
+        self.assertIn(ok, reply)
+        self.assertNotIn("evil", reply)
+        self.assertEqual(flags["links"], 2)
+
+    def test_amounts_quoted_from_documents_are_supported(self):
+        ev = [json.dumps({"text": "Cost-center manager up to USD 25,000; director USD 100,000."})]
+        reply, flags = self.g.apply("A manager can approve up to USD 25,000 and a director USD 100,000.", ev)
+        self.assertEqual(flags["unsupported"], 0)
 
     def test_amounts_must_come_from_tool_results(self):
         ev = [json.dumps({"TotalSpendUSD": 72076702.47, "rows": [{"Amount": 6649146, "D": "2026-03-01"}]})]

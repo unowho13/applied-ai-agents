@@ -79,9 +79,10 @@ def list_policies(g, args):
     drive = g.drive("Policies")
     if not drive:
         return {"policies": [], "note": "No policy documents you have access to."}
-    st, d = g.get(f"/drives/{drive}/root/children?$select=name,lastModifiedDateTime,file&$top=50")
+    st, d = g.get(f"/drives/{drive}/root/children?$select=name,lastModifiedDateTime,file,webUrl&$top=50")
     files = [x for x in (d or {}).get("value", []) if "file" in x] if st == 200 else []
-    return {"policies": [{"path": f"Policies/{x['name']}", "lastModified": x.get("lastModifiedDateTime", "")[:10]} for x in files]}
+    return {"policies": [{"path": f"Policies/{x['name']}", "webUrl": x.get("webUrl", ""),
+                          "lastModified": x.get("lastModifiedDateTime", "")[:10]} for x in files]}
 
 
 def read_document(g, args):
@@ -92,6 +93,9 @@ def read_document(g, args):
     drive = g.drive(lib)
     if not drive:
         return {"error": NO_ACCESS}
+    st, meta = g.get(f"/drives/{drive}/root:/{urllib.parse.quote(rest)}?$select=name,webUrl")
+    if st != 200:
+        return {"error": NO_ACCESS}
     st, data = g.get(f"/drives/{drive}/root:/{urllib.parse.quote(rest)}:/content", raw=True)
     if st != 200 or not data or len(data) > MAX_BYTES:
         return {"error": NO_ACCESS}
@@ -99,7 +103,7 @@ def read_document(g, args):
         txt = text_of(path, data)
     except Exception:
         return {"error": "The document couldn't be read as text."}
-    out = {"path": path, "text": txt[:MAX_TEXT]}
+    out = {"path": path, "webUrl": (meta or {}).get("webUrl", ""), "text": txt[:MAX_TEXT]}
     if len(txt) > MAX_TEXT:
         out["truncated"] = True
     return out

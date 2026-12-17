@@ -66,7 +66,7 @@ def _limits():
 
 def _guard():
     if "guard" not in _cache:
-        _cache["guard"] = Guard(agent.instructions(AS_OF))
+        _cache["guard"] = Guard(agent.instructions(AS_OF), link_host=environ.get("SHAREPOINT_SITE", "").split(":")[0])
     return _cache["guard"]
 
 
