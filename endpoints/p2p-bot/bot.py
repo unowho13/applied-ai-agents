@@ -18,6 +18,8 @@ from helpers import command_of, upn_of
 
 log = logging.getLogger("p2p-bot")
 HANDLER = "P2P"
+INSTANCE = (environ.get("WEBSITE_INSTANCE_ID") or "local")[:8]
+KNOWN = ("whoami", "sqlwho")
 
 cfg = load_configuration_from_env(environ)
 STORAGE = MemoryStorage()  # slice 2 only: sign-in state is lost if the app scales to a 2nd instance
@@ -32,9 +34,17 @@ async def welcome(context: TurnContext, _state: TurnState):
     await context.send_activity("Hi. I'm the P2P agent (setup build). Say 'whoami' or 'sqlwho'.")
 
 
+@APP.error
+async def on_error(context: TurnContext, err: Exception):
+    # Logged at warning level so it shows in App Insights; class name only, never user text.
+    log.warning("turn error on instance %s: %s", INSTANCE, type(err).__name__)
+    await context.send_activity(f"Something went wrong ({type(err).__name__}). It's logged for the admin.")
+
+
 @APP.activity("message", auth_handlers=[HANDLER])
 async def on_message(context: TurnContext, _state: TurnState):
     cmd = command_of(context.activity.text)
+    log.warning("turn: command=%s instance=%s", cmd if cmd in KNOWN else "other", INSTANCE)  # never the text itself
     try:
         tok = await APP.auth.get_token(context, HANDLER)
         if cmd == "whoami":
