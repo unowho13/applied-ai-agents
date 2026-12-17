@@ -55,6 +55,11 @@ async def on_message(context: TurnContext, _state: TurnState):
             await context.send_activity(f"SQL sees me as {user}; I can see {pos} purchase orders.")
         else:
             await context.send_activity("Setup build: I only understand 'whoami' and 'sqlwho' so far.")
-    except Exception as e:  # never echo user text; the error class is enough to debug
-        log.warning("turn failed: %s", type(e).__name__)
+    except Exception as e:  # never echo user text
+        # Log the class and, for database/driver errors only, the first 300 chars of the driver's message
+        # (SQL error numbers and login/network reasons). HTTP errors carry URLs, so those log the class only.
+        detail = ""
+        if type(e).__module__.split(".")[0] in ("mssql_python", "pyodbc") or cmd == "sqlwho":
+            detail = " | " + " ".join(str(e).split())[:300]
+        log.warning("turn failed: %s%s", type(e).__name__, detail)
         await context.send_activity(f"That failed ({type(e).__name__}). It's logged for the admin.")
