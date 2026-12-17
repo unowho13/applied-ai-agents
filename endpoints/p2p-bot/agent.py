@@ -5,6 +5,7 @@ runs it on a connection that carries the signed-in user's token, and hands back 
 Nothing is stored by Foundry (store=False). Logs carry tool names, token counts and cost only.
 """
 import json
+import logging
 import os
 from dataclasses import dataclass, field
 from datetime import date
@@ -12,6 +13,7 @@ from datetime import date
 import docs
 import tools
 
+log = logging.getLogger("p2p-bot")
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_ROUNDS = 6           # model calls per question (tool rounds + final answer)
 MAX_TOOL_CALLS = 10      # tool runs per question
@@ -95,9 +97,13 @@ def answer(question, client, model, cursor_factory, as_of: date, graph_factory=N
                         graph = graph_factory()
                     out = docs.run(c.name, args, graph) if graph is not None else json.dumps({"error": "documents are not available"})
                 else:
-                    if cur is None and c.name in tools.SPECS:
-                        cur = cursor_factory()
-                    out = tools.run(c.name, args, cur, as_of)
+                    try:
+                        if cur is None and c.name in tools.SPECS:
+                            cur = cursor_factory()
+                        out = tools.run(c.name, args, cur, as_of)
+                    except Exception as e:  # database errors: log the driver's reason (no user text), tell the model
+                        log.warning("tool %s failed: %s | %s", c.name, type(e).__name__, " ".join(str(e).split())[:300])
+                        out = json.dumps({"error": "The purchasing database couldn't answer right now. Say so; don't guess."})
             out = _clip(out)
             usage.evidence.append(out)
             items.append({"type": "function_call_output", "call_id": c.call_id, "output": out})
