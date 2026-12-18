@@ -1,23 +1,74 @@
 # Applied AI agents
 
-AI agents for [applied-ai-center.com](https://applied-ai-center.com), built one at a time (one per action in the site's AI Agent ROI Calculator), plus the shared pieces every agent uses:
+Working AI agents on Microsoft Azure, built with Claude Code, with the infrastructure, guardrails and tests that make them safe to leave running. Every agent here is written up as an Insight on [applied-ai-center.com](https://applied-ai-center.com/insights/), which covers the time spent, the costs and the decisions; this repo is the code behind it.
 
-- `agents/<name>/`: each agent's definition (model, instructions, knowledge sources, limits, input/output boundaries) and its test questions. See [agents/README.md](agents/README.md).
-- `scripts/build_knowledge.py`: builds an agent's knowledge pack from the site's content (the site lives in [unowho13/ROICalculator](https://github.com/unowho13/ROICalculator)).
-- `scripts/scorecard.py`: the eval harness: pass rate, cost per answer, response time, AI judge, safety judge, suitability rule against a fixed baseline.
-- `scripts/output_guard.py`: code-level output checks (instruction leaks, off-site links).
-- `endpoints/chat/`: the public chat endpoint (Azure Functions, Python). Text-only input, origin allowlist, invisible Turnstile, per-chat and per-IP limits, per-agent daily cap, a monthly cap shared by all agents, a kill switch, and a 90-day dead-man switch (`agents/limits.json`). Logic is in `chat_core.py` and unit tested; nothing a visitor types is logged.
-- `demo-data/procure-to-pay/`: seeded demo company (Corvane Industries, 4 countries) for the internal agents: Azure SQL data, SharePoint documents, test personas and an answer key for evals. See [its README](demo-data/procure-to-pay/README.md).
-- `scripts/publish_agent.py`: publishes a new immutable agent version in Foundry.
-- `.github/workflows/`: PR and daily checks (`agents.yml`) the hand-run model eval in Azure (`agents-eval.yml`), dev deploy of agent + endpoint (`deploy-chat.yml`, also a dead-man check-in) and a hand-run `check-in.yml`. All sign in with GitHub OIDC, no keys.
+| Agent | What it is | Status | Write-up |
+|---|---|---|---|
+| **Procurement Assistant** | Internal agent in Microsoft Teams that answers procure-to-pay questions from Azure SQL and SharePoint **as the signed-in person**, so each person sees only what they are allowed to see | Dev, tested as real test users | [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/) |
+| **Site assistant** | This website's public agent: answers questions about the site's calculators and Insights | Live on [applied-ai-center.com](https://applied-ai-center.com) | [Building a public AI assistant for this site on Microsoft Foundry](https://applied-ai-center.com/insights/ai-built-public-site-assistant-agent/) |
 
-| Agent | Status |
+Both were planned with the checklist in [What to consider before building any AI agent](https://applied-ai-center.com/insights/what-to-consider-before-building-an-ai-agent/).
+
+## Procurement Assistant: what it proves
+
+The internal agent is the harder case: five test users with different roles ask the same question and each gets a different, correct answer, and none of them can talk it into showing more.
+
+| Claim | How it is done | Where to look |
+|---|---|---|
+| Permissions are enforced by the data, not the prompt | Azure SQL row-level security filters every query by the signed-in user; SharePoint documents are read through Microsoft Graph with the user's own token (delegated `Sites.Selected`) | [`security.sql` generator](demo-data/procure-to-pay/generate.py), [`docs.py`](endpoints/p2p-bot/docs.py) |
+| The agent acts as the person, never as a service account | Teams single sign-on, then the on-behalf-of flow for SQL and Graph tokens; the bot's own identity has no standing data access | [`bot.py`](endpoints/p2p-bot/bot.py), [`sqlaccess.py`](endpoints/p2p-bot/sqlaccess.py), [`register-bot-app.sh`](infra/p2p/register-bot-app.sh) |
+| The model never writes SQL | 12 fixed, read-only, parameterized tools; user text only ever arrives as a bound parameter | [`tools.py`](endpoints/p2p-bot/tools.py) |
+| Answers are checked before they are sent | Output guard flags instruction leaks, off-tenant links and any money amount no tool returned | [`guard.py`](endpoints/p2p-bot/guard.py) |
+| "Missing" and "forbidden" look the same | "No records you have access to" for both, and vendor lookups only return vendors the person already has records with | [`tools.py`](endpoints/p2p-bot/tools.py), [`instructions.md`](endpoints/p2p-bot/instructions.md) |
+| It is tested per persona | 36 automated tests run every tool for all five roles against the demo data with row-level security emulated, compared with an independent answer key; a persona check runs the real tools with each test user's real tokens against Azure (no model, no cost); a smoke test starts the real app before every deploy | [`test/`](test/), [`persona-check.py`](infra/p2p/persona-check.py) |
+| It can't run up a bill | $0.50 daily cap on real model cost, 40 questions per person per day, kill switch, automatic shutoff after 90 days without a check-in, $5 budget alert as a backstop, no files in or out | [`limits.py`](endpoints/p2p-bot/limits.py) |
+| No secrets anywhere | Managed identities and federated credentials; GitHub deploys sign in with OIDC; SQL is Microsoft Entra only | [`infra/p2p/main.bicep`](infra/p2p/main.bicep), [`.github/workflows/`](.github/workflows/) |
+| Logs keep cost, not conversations | One line per question with tools, tokens and cost; never the question text or names | [`bot.py`](endpoints/p2p-bot/bot.py) |
+
+```
+Teams user ──SSO──▶ Azure Bot ──▶ Function app (Microsoft 365 Agents SDK) ──▶ gpt-4.1-mini (Foundry)
+                                    │ on-behalf-of token for the user
+                                    ├──▶ Azure SQL as the user (row-level security decides the rows)
+                                    └──▶ SharePoint via Microsoft Graph as the user (SharePoint decides the documents)
+```
+
+The demo data is a fictional multinational, Corvane Industries (US, UK, Germany, Japan): 13 SQL tables, policies, contracts and invoice PDFs, five test personas and 53 planted facts, each tagged with who may and may not see it. It is generated from one seeded script, so the data and the answer key never drift apart.
+
+![Corvane Industries procure-to-pay data architecture: 13 Azure SQL tables in three groups (organization, procure, pay) with keys and relationships, row-level security, the SharePoint site with Policies, Contracts and Invoices libraries, and the five test personas with their access scopes](demo-data/procure-to-pay/docs/data-architecture.png)
+
+Details: [bot](endpoints/p2p-bot/README.md) · [infrastructure and one-time setup](infra/p2p/README.md) · [demo data and user stories](demo-data/procure-to-pay/README.md)
+
+## Site assistant: what it proves
+
+| Claim | Where to look |
 |---|---|
-| site-assistant: public Q&A about the site | Dev in Azure AI Foundry; chat endpoint next |
+| The whole site fits in the prompt, rebuilt from the site's content on every change, with a hard token budget | [`scripts/build_knowledge.py`](scripts/build_knowledge.py), [`agents/site-assistant/agent.json`](agents/site-assistant/agent.json) |
+| Every change is scored against a fixed baseline (81 of 82 questions, safety 29 of 29) with an AI judge and a safety judge | [`scripts/scorecard.py`](scripts/scorecard.py), [`agents/site-assistant/evals/`](agents/site-assistant/evals/) |
+| A public endpoint that resists abuse: text only, origin allowlist, invisible CAPTCHA, per-chat and per-IP limits, per-agent daily cap, shared monthly cap, kill switch, 90-day shutoff | [`endpoints/chat/`](endpoints/chat/), [`agents/limits.json`](agents/limits.json) |
+| Output checks in code, not just in the prompt | [`scripts/output_guard.py`](scripts/output_guard.py) |
+| Dev and prod as code, prod deploys need an approval, and there is a runbook for when it breaks | [`infra/`](infra/), [`agents/RUNBOOK.md`](agents/RUNBOOK.md) |
 
-Moved here from the site repo on 2026-12-10; earlier history is in ROICalculator.
+Details: [agents/README.md](agents/README.md)
+
+## Repo map
+
+| Folder | What it holds |
+|---|---|
+| `agents/` | Agent definitions (model, instructions, knowledge, limits, input/output boundaries) and test questions |
+| `endpoints/chat/` | The site assistant's public chat endpoint (Azure Functions, Python) |
+| `endpoints/p2p-bot/` | The Procurement Assistant (Microsoft 365 Agents SDK on Azure Functions) |
+| `demo-data/procure-to-pay/` | Seeded demo company: SQL data, SharePoint documents, personas, answer key |
+| `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for the Procurement Assistant |
+| `scripts/` | Knowledge pack builder, eval scorecard, output guard, agent publishing |
+| `test/` | Unit and integration tests for both agents |
+| `.github/workflows/` | PR checks, evals, deploys, daily and weekly health checks; all keyless (OIDC) |
+
+## Run the tests
 
 ```
+python3 -m unittest discover -s test -p 'test_p2p*.py'      # Procurement Assistant, no cloud needed
 git clone https://github.com/unowho13/ROICalculator site-src
-python3 -m unittest discover -s test -p 'test_*.py'
+python3 -m unittest discover -s test -p 'test_*.py'         # everything, including the site assistant
 ```
+
+Everything here runs in a demo Microsoft 365 tenant with fictional data. Tenant, app and resource names appear in the code because they are identifiers, not secrets: access needs a sign-in with MFA. The site assistant moved here from the site repo on 2026-12-10; its earlier history is in [ROICalculator](https://github.com/unowho13/ROICalculator).

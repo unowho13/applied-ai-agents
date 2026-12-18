@@ -1,6 +1,6 @@
 # Procure-to-pay demo data (internal agents)
 
-Content for the internal agents: agent #2 (permission-aware Azure AI Foundry agent over SharePoint + Azure SQL) and agent #3 (the same scenario in Copilot Studio), and later internal agents (invoice extraction, spend reports, flagging, policy Q&A). It is content only: no approval workflow or procurement app is built.
+Content for the internal agents: the Procurement Assistant (permission-aware Azure agent over SharePoint + Azure SQL, see [its write-up](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/)), the same scenario in Copilot Studio, and later internal agents (invoice extraction, spend reports, flagging, policy Q&A). It is content only: no approval workflow or procurement app is built.
 
 | What | Value |
 |---|---|
@@ -17,13 +17,13 @@ Assumption: this is a *sample* of a large enterprise's purchasing (a few thousan
 
 ## Data architecture
 
-![Corvane Industries procure-to-pay data architecture: 13 Azure SQL tables in three groups (organization, procure, pay) with keys and relationships, optional row-level security, the SharePoint site with Policies, Contracts and Invoices libraries, and the five test personas with their access scopes](docs/data-architecture.png)
+![Corvane Industries procure-to-pay data architecture: 13 Azure SQL tables in three groups (organization, procure, pay) with keys and relationships, row-level security, the SharePoint site with Policies, Contracts and Invoices libraries, and the five test personas with their access scopes](docs/data-architecture.png)
 
 Source: `docs/data-architecture.html` (edit it, then re-render the PNG with a headless browser at 1880x1240, scale 2).
 
 ## User stories
 
-![User stories for the five personas: what agent 2 must do now, what each persona must be refused, and the stories planned for later agents (extraction, file generation, multi-step with ServiceNow, image analysis, ML vs LLM)](docs/user-stories.png)
+![User stories for the five personas: what the Procurement Assistant must do now, what each persona must be refused, and the stories planned for later agents (extraction, file generation, multi-step with ServiceNow, image analysis, ML vs LLM)](docs/user-stories.png)
 
 Source of truth: `docs/stories.py` writes [docs/user-stories.md](docs/user-stories.md) (for tracking) and the HTML behind the image.
 
@@ -102,7 +102,7 @@ Two scope levels (department-wide and single cost center) give leak tests a shar
 
 - **FX rates are synthetic** (a seeded random walk near 2025-2026 levels), so data questions have reproducible answers. A live rate tool (for example ECB daily rates) is for "what would this cost today" questions only, as POL-004 says, and is mocked in evals.
 - The tax guide is simplified for a fictional company and is not tax advice. Public holidays are not modelled.
-- `data.sql` is checked by a T-SQL parser and the CSVs by `validate.py`; it has not yet been loaded into Azure SQL (that happens at the agent #2 build).
+- `data.sql` is checked by a T-SQL parser and the CSVs by `validate.py`, and is loaded into the dev Azure SQL database (steps in `infra/p2p/README.md`).
 - Names of people and vendors are generated from word lists; any match with a real person or business is a coincidence.
 
 ## Change the data
