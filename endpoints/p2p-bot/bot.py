@@ -30,7 +30,20 @@ INSTANCE = (environ.get("WEBSITE_INSTANCE_ID") or "local")[:8]
 KNOWN = ("whoami", "sqlwho")  # admin checks; anything else is a question for the model
 
 cfg = load_configuration_from_env(environ)
-STORAGE = MemoryStorage()  # slice 2 only: sign-in state is lost if the app scales to a 2nd instance
+def _storage():
+    """Sign-in (OAuth flow) state must survive across instances and restarts: Teams' token-exchange call often
+    lands on a different request than the message that started sign-in. Blob storage via the Function's own
+    identity in Azure; in-memory only for local tests."""
+    url = environ.get("USAGE_BLOB_ENDPOINT")
+    if not url:
+        return MemoryStorage()
+    from azure.identity.aio import DefaultAzureCredential as AsyncCredential
+    from microsoft_agents.storage.blob import BlobStorage, BlobStorageConfig
+    return BlobStorage(BlobStorageConfig(container_name="p2p-bot-state", url=url,
+                                         credential=AsyncCredential(exclude_interactive_browser_credential=True)))
+
+
+STORAGE = _storage()
 CONNECTIONS = MsalConnectionManager(**cfg)
 ADAPTER = CloudAdapter(connection_manager=CONNECTIONS)
 AUTH = Authorization(STORAGE, CONNECTIONS, **cfg)
