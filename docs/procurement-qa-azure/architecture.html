@@ -1,0 +1,130 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Procurement Q&amp;A (Azure) architecture</title>
+<style>body{margin:0} text{font-family:"Segoe UI",system-ui,Arial,sans-serif}</style></head><body>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect width="1920" height="1080" fill="#fff"/>
+<text x="40" y="66" text-anchor="start" style="font-size:42px;font-weight:800;fill:#16202b;">Procurement Q&amp;A (Azure) | Permission-Aware AI Agent</text>
+<text x="40" y="102" text-anchor="start" style="font-size:20px;font-weight:400;fill:#5a6672;">Component-level architecture • Internal Teams agent • Fictional data, development environment</text>
+<rect x="1560" y="40" width="320" height="66" rx="8" fill="#fff" stroke="#b9c1c9" stroke-width="1.5" />
+<path d="M1578 62 h60" fill="none" stroke="#2f7a3a" stroke-width="3"  marker-end="url(#ar)" />
+<text x="1650" y="68" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">Data read as the person</text>
+<path d="M1578 90 h60" fill="none" stroke="#5c3d99" stroke-width="2.5"  marker-end="url(#ar)" />
+<text x="1650" y="96" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">AI model and answer</text>
+<rect x="30" y="128" width="330" height="632" rx="16" fill="#eaf2fb" stroke="#2f78c4" stroke-width="2.5" />
+<text x="48" y="166" text-anchor="start" style="font-size:24px;font-weight:800;fill:#1d5a99;">01 SIGN-IN</text>
+<text x="48" y="192" text-anchor="start" style="font-size:18px;font-weight:700;fill:#1d5a99;">(Microsoft 365)</text>
+<rect x="375" y="128" width="470" height="632" rx="16" fill="#fdf2e8" stroke="#e0883e" stroke-width="2.5" />
+<text x="393" y="166" text-anchor="start" style="font-size:24px;font-weight:800;fill:#b4581a;">02 AI AGENT</text>
+<text x="393" y="192" text-anchor="start" style="font-size:18px;font-weight:700;fill:#b4581a;">(pro-code, Azure)</text>
+<rect x="860" y="128" width="520" height="632" rx="16" fill="#edf7ee" stroke="#5aa864" stroke-width="2.5" />
+<text x="878" y="166" text-anchor="start" style="font-size:24px;font-weight:800;fill:#2f7a3a;">03 SECURED DATA</text>
+<text x="878" y="192" text-anchor="start" style="font-size:18px;font-weight:700;fill:#2f7a3a;">(read as the person)</text>
+<rect x="1395" y="128" width="495" height="632" rx="16" fill="#f3eefa" stroke="#8d6cc9" stroke-width="2.5" />
+<text x="1413" y="166" text-anchor="start" style="font-size:24px;font-weight:800;fill:#5c3d99;">04 ANSWER &amp; GUARDRAILS</text>
+<text x="1413" y="192" text-anchor="start" style="font-size:18px;font-weight:700;fill:#5c3d99;">(every question)</text>
+<image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjM5Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9IlNWR0NvOXhwbVpXIiB4MT0iMTcuMzcyJSIgeDI9IjgyLjYyOCUiIHkxPSItNi41MSUiIHkyPSIxMDYuNTElIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjNWE2MmMzIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiM0ZDU1YmQiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMzOTQwYWIiLz48L2xpbmVhckdyYWRpZW50PjxwYXRoIGlkPSJTVkdoSkNVZ2VNbiIgZD0iTTEzNi45MyA2NC40NzZ2MTIuOGEzMi43IDMyLjcgMCAwIDEtNS45NTMtLjk1MmEzOC43IDM4LjcgMCAwIDEtMjYuNzktMjIuNzQyaDIxLjg0OGM2LjAwOC4wMjIgMTAuODcyIDQuODg3IDEwLjg5NSAxMC44OTQiLz48L2RlZnM+PHBhdGggZmlsbD0iIzUwNTljOSIgZD0iTTE3OC41NjMgODkuMzAyaDY2LjEyNWM2LjI0OCAwIDExLjMxMiA1LjA2NSAxMS4zMTIgMTEuMzEydjYwLjIzMWMwIDIyLjk2LTE4LjYxMyA0MS41NzQtNDEuNTczIDQxLjU3NGgtLjE5N2MtMjIuOTYuMDAzLTQxLjU3Ni0xOC42MDctNDEuNTc5LTQxLjU2OFY5NS4yMTVhNS45MSA1LjkxIDAgMCAxIDUuOTEyLTUuOTEzIi8+PGNpcmNsZSBjeD0iMjIzLjI1NiIgY3k9IjUwLjYwNSIgcj0iMjYuNzkxIiBmaWxsPSIjNTA1OWM5Ii8+PGNpcmNsZSBjeD0iMTM5LjkwNyIgY3k9IjM4LjY5OCIgcj0iMzguNjk4IiBmaWxsPSIjN2I4M2ViIi8+PHBhdGggZmlsbD0iIzdiODNlYiIgZD0iTTE5MS41MDYgODkuMzAySDgyLjM1NWMtNi4xNzMuMTUzLTExLjA1NiA1LjI3Ni0xMC45MTMgMTEuNDQ5djY4LjY5N2MtLjg2MiAzNy4wNDQgMjguNDQ1IDY3Ljc4NSA2NS40ODggNjguNjkyYzM3LjA0My0uOTA3IDY2LjM1LTMxLjY0OCA2NS40ODktNjguNjkydi02OC42OTdjLjE0My02LjE3My00Ljc0LTExLjI5Ni0xMC45MTMtMTEuNDQ5Ii8+PHBhdGggZD0iTTE0Mi44ODQgODkuMzAydjk2LjI2OGExMC45NiAxMC45NiAwIDAgMS02Ljc4NyAxMC4wNjJjLTEuMy41NS0yLjY5Ny44MzMtNC4xMDguODMzSDc2LjY4Yy0uNzc0LTEuOTY1LTEuNDg4LTMuOTMtMi4wODQtNS45NTNhNzIuNSA3Mi41IDAgMCAxLTMuMTU1LTIxLjA3NnYtNjguNzAzYy0uMTQzLTYuMTYzIDQuNzMyLTExLjI3OCAxMC44OTUtMTEuNDN6IiBvcGFjaXR5PSIuMSIvPjxwYXRoIGQ9Ik0xMzYuOTMgODkuMzAydjEwMi4yMjJjMCAxLjQxMS0uMjgzIDIuODA4LS44MzMgNC4xMDhhMTAuOTYgMTAuOTYgMCAwIDEtMTAuMDYyIDYuNzg3SDc5LjQ4Yy0xLjAxMi0xLjk2NS0xLjk2NS0zLjkzLTIuNzk4LTUuOTU0YTU5IDU5IDAgMCAxLTIuMDg0LTUuOTUzYTcyLjUgNzIuNSAwIDAgMS0zLjE1NS0yMS4wNzZ2LTY4LjcwM2MtLjE0My02LjE2MyA0LjczMi0xMS4yNzggMTAuODk1LTExLjQzeiIgb3BhY2l0eT0iLjIiLz48cGF0aCBkPSJNMTM2LjkzIDg5LjMwMnY5MC4zMTVjLS4wNDUgNS45OTgtNC44OTYgMTAuODUtMTAuODk1IDEwLjg5NUg3NC41OTdhNzIuNSA3Mi41IDAgMCAxLTMuMTU1LTIxLjA3NnYtNjguNzAzYy0uMTQzLTYuMTYzIDQuNzMyLTExLjI3OCAxMC44OTUtMTEuNDN6IiBvcGFjaXR5PSIuMiIvPjxwYXRoIGQ9Ik0xMzAuOTc3IDg5LjMwMnY5MC4zMTVjLS4wNDYgNS45OTgtNC44OTcgMTAuODUtMTAuODk1IDEwLjg5NUg3NC41OTdhNzIuNSA3Mi41IDAgMCAxLTMuMTU1LTIxLjA3NnYtNjguNzAzYy0uMTQzLTYuMTYzIDQuNzMyLTExLjI3OCAxMC44OTUtMTEuNDN6IiBvcGFjaXR5PSIuMiIvPjxwYXRoIGQ9Ik0xNDIuODg0IDU4LjUyM3YxOC43NTNjLTEuMDEyLjA2LTEuOTY1LjEyLTIuOTc3LjEycy0xLjk2NS0uMDYtMi45NzctLjEyYTMyLjcgMzIuNyAwIDAgMS01Ljk1My0uOTUyYTM4LjcgMzguNyAwIDAgMS0yNi43OTEtMjIuNzQyYTMzIDMzIDAgMCAxLTEuOTA1LTUuOTU0aDI5LjcwOGM2LjAwNy4wMjMgMTAuODcyIDQuODg3IDEwLjg5NSAxMC44OTUiIG9wYWNpdHk9Ii4xIi8+PHVzZSBocmVmPSIjU1ZHaEpDVWdlTW4iIG9wYWNpdHk9Ii4yIi8+PHVzZSBocmVmPSIjU1ZHaEpDVWdlTW4iIG9wYWNpdHk9Ii4yIi8+PHBhdGggZD0iTTEzMC45NzcgNjQuNDc2djExLjg0OGEzOC43IDM4LjcgMCAwIDEtMjYuNzkxLTIyLjc0M2gxNS44OTZjNi4wMDguMDIzIDEwLjg3MiA0Ljg4OCAxMC44OTUgMTAuODk1IiBvcGFjaXR5PSIuMiIvPjxwYXRoIGZpbGw9InVybCgjU1ZHQ285eHBtWlcpIiBkPSJNMTAuOTEzIDUzLjU4MWgxMDkuMTVjNi4wMjggMCAxMC45MTQgNC44ODYgMTAuOTE0IDEwLjkxM3YxMDkuMTUxYzAgNi4wMjctNC44ODYgMTAuOTEzLTEwLjkxMyAxMC45MTNIMTAuOTEzQzQuODg2IDE4NC41NTggMCAxNzkuNjcyIDAgMTczLjY0NVY2NC40OTVDMCA1OC40NjYgNC44ODYgNTMuNTggMTAuOTEzIDUzLjU4Ii8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTk0LjIwOCA5NS4xMjVoLTIxLjgydjU5LjQxNkg1OC40ODdWOTUuMTI1SDM2Ljc2OVY4My41OTloNTcuNDM5eiIvPjwvc3ZnPg==" x="165" y="215" width="62" height="58"/>
+<text x="195" y="298" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#1f2a36;">Employee</text>
+<text x="195" y="321" text-anchor="middle" style="font-size:18px;font-weight:400;fill:#1f2a36;">in Microsoft Teams</text>
+<path d="M195 334 V392" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<text x="205" y="370" text-anchor="start" style="font-size:15px;font-weight:400;fill:#5a6672;">signs in</text>
+<polygon points="195,400 221,438 195,452 169,438" fill="#1f8de0"/><polygon points="195,400 195,452 169,438" fill="#56b4f5"/><polygon points="195,428 221,438 195,452 169,438" fill="#0b5fa8" opacity=".55"/>
+<text x="195" y="476" text-anchor="middle" style="font-size:20px;font-weight:700;fill:#1f2a36;">Microsoft Entra ID</text>
+<text x="195" y="499" text-anchor="middle" style="font-size:17px;font-weight:400;fill:#1f2a36;">single sign-on: a token</text>
+<text x="195" y="520" text-anchor="middle" style="font-size:17px;font-weight:400;fill:#1f2a36;">for this person only</text>
+<rect x="50" y="552" width="290" height="190" rx="10" fill="#fff" stroke="#9fbde0" stroke-width="2" />
+<text x="66" y="582" text-anchor="start" style="font-size:19px;font-weight:800;fill:#1d5a99;">Who sees what</text>
+<text x="66" y="614" style="font-size:17px;fill:#1f2a36"><tspan font-weight="700">Finance:</tspan> everything</text>
+<text x="66" y="644" style="font-size:17px;fill:#1f2a36"><tspan font-weight="700">Directors:</tspan> own department</text>
+<text x="66" y="674" style="font-size:17px;fill:#1f2a36"><tspan font-weight="700">Lena:</tspan> German Manufacturing</text>
+<text x="66" y="704" style="font-size:17px;fill:#1f2a36"><tspan font-weight="700">Tom:</tspan> policies only</text>
+<path d="M232 244 H452" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" marker-start="url(#ar)"/>
+<text x="340" y="232" text-anchor="middle" style="font-size:15px;font-weight:400;fill:#5a6672;">question / answer</text>
+<rect x="456" y="212" width="56" height="56" rx="12" fill="#0a6ed1"/><path d="M468 226 h32 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-18 l-9 8 v-8 h-5 a6 6 0 0 1 -6 -6 v-14 a6 6 0 0 1 6 -6z" fill="#fff"/><circle cx="478" cy="239" r="3.5" fill="#0a6ed1"/><circle cx="490" cy="239" r="3.5" fill="#0a6ed1"/>
+<text x="484" y="290" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1f2a36;">Azure Bot Service</text>
+<rect x="640" y="212" width="56" height="56" rx="12" fill="#fff4d6" stroke="#e0a100" stroke-width="2"/><path d="M654 226 l-8 14 l8 14 M682 226 l8 14 l-8 14" stroke="#3a87c8" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M671 222 l-10 20 h9 l-4 16 l13 -22 h-9 z" fill="#f2a900"/>
+<text x="668" y="290" text-anchor="middle" style="font-size:18px;font-weight:700;fill:#1f2a36;">Azure Functions</text>
+<text x="668" y="311" text-anchor="middle" style="font-size:15px;font-weight:400;fill:#5a6672;">Agents SDK · Python</text>
+<path d="M514 240 H636" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" marker-start="url(#ar)"/>
+<rect x="398" y="350" width="282" height="54" rx="10" fill="#fff" stroke="#e0883e" stroke-width="2" />
+<text x="414" y="384" text-anchor="start" style="font-size:17px;font-weight:600;fill:#3b2a1a;">1  Read the question</text>
+<path d="M548 406 V434" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<rect x="398" y="436" width="282" height="54" rx="10" fill="#fff" stroke="#e0883e" stroke-width="2" />
+<text x="414" y="470" text-anchor="start" style="font-size:17px;font-weight:600;fill:#3b2a1a;">2  Pick 1 of 12 read-only tools</text>
+<path d="M548 492 V520" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<rect x="398" y="522" width="282" height="54" rx="10" fill="#fff" stroke="#e0883e" stroke-width="2" />
+<text x="414" y="556" text-anchor="start" style="font-size:17px;font-weight:600;fill:#3b2a1a;">3  Run the tool as the person</text>
+<path d="M548 578 V606" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<rect x="398" y="608" width="282" height="54" rx="10" fill="#fff" stroke="#e0883e" stroke-width="2" />
+<text x="414" y="642" text-anchor="start" style="font-size:17px;font-weight:600;fill:#3b2a1a;">4  Write the answer from results</text>
+<polygon points="774,372 798,386 798,414 774,428 750,414 750,386" fill="#6b4fbb"/><path d="M774 386 q3 11 14 14 q-11 3 -14 14 q-3 -11 -14 -14 q11 -3 14 -14z" fill="#fff"/>
+<text x="774" y="450" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1f2a36;">Azure AI</text>
+<text x="774" y="470" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1f2a36;">Foundry</text>
+<text x="774" y="492" text-anchor="middle" style="font-size:15px;font-weight:400;fill:#5a6672;">gpt-4.1-mini</text>
+<path d="M682 377 H742" fill="none" stroke="#6b4fbb" stroke-width="2.5"  marker-end="url(#ar)" marker-start="url(#ar)"/>
+<path d="M800 500 V612 H684" fill="none" stroke="#6b4fbb" stroke-width="2.5"  marker-end="url(#ar)" marker-start="url(#ar)"/>
+<rect x="880" y="212" width="480" height="230" rx="12" fill="#fff" stroke="#5aa864" stroke-width="2" />
+<text x="896" y="240" text-anchor="start" style="font-size:18px;font-weight:800;fill:#2f7a3a;">A | Structured data</text>
+<path d="M906 272 v36 a22 8 0 0 0 44 0 v-36" fill="#0a6ed1"/><ellipse cx="928" cy="272" rx="22" ry="8" fill="#5fb0f0"/><text x="928" y="302" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#fff">SQL</text>
+<text x="970" y="282" text-anchor="start" style="font-size:19px;font-weight:700;fill:#1f2a36;">Azure SQL reporting database</text>
+<text x="970" y="306" text-anchor="start" style="font-size:16px;font-weight:400;fill:#3a4652;">vendors, POs, invoices,</text>
+<text x="970" y="326" text-anchor="start" style="font-size:16px;font-weight:400;fill:#3a4652;">payments, budgets, contracts</text>
+<rect x="900" y="346" width="440" height="80" rx="8" fill="#e3f3e5" stroke="#5aa864" stroke-width="2" />
+<text x="916" y="376" text-anchor="start" style="font-size:17px;font-weight:700;fill:#2f7a3a;">Row-level security in the database</text>
+<text x="916" y="402" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">rows filtered per person, even for the admin</text>
+<rect x="880" y="462" width="480" height="250" rx="12" fill="#fff" stroke="#5aa864" stroke-width="2" />
+<text x="896" y="490" text-anchor="start" style="font-size:18px;font-weight:800;fill:#2f7a3a;">B | Documents</text>
+<g transform="translate(900,512) scale(0.7142857142857143)"><polygon points="28,2 52,15 52,41 28,54 4,41 4,15" fill="#e8f2fc" stroke="#0a6ed1" stroke-width="3"/><circle cx="28" cy="28" r="6" fill="#0a6ed1"/><circle cx="16" cy="18" r="4" fill="#0a6ed1"/><circle cx="40" cy="18" r="4" fill="#0a6ed1"/><circle cx="28" cy="43" r="4" fill="#0a6ed1"/><path d="M28 28 L16 18 M28 28 L40 18 M28 28 L28 43" stroke="#0a6ed1" stroke-width="2.5"/></g>
+<text x="946" y="540" text-anchor="start" style="font-size:17px;font-weight:700;fill:#1f2a36;">Microsoft Graph</text>
+<path d="M1092 535 H1150" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<circle cx="1188" cy="524" r="16" fill="#036c70"/><circle cx="1198" cy="538" r="13" fill="#1a9ba1"/><circle cx="1188" cy="550" r="11" fill="#37c6d0"/><rect x="1160" y="522" width="26" height="26" rx="4" fill="#03787c"/><text x="1173" y="542" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#fff">S</text>
+<text x="1222" y="534" text-anchor="start" style="font-size:18px;font-weight:700;fill:#1f2a36;">SharePoint</text>
+<text x="900" y="592" text-anchor="start" style="font-size:16px;font-weight:400;fill:#3a4652;">Policies: everyone</text>
+<text x="900" y="614" text-anchor="start" style="font-size:16px;font-weight:400;fill:#3a4652;">Contracts + invoice PDFs: by department + country</text>
+<rect x="900" y="630" width="440" height="66" rx="8" fill="#e3f3e5" stroke="#5aa864" stroke-width="2" />
+<text x="916" y="656" text-anchor="start" style="font-size:17px;font-weight:700;fill:#2f7a3a;">Agent limited to this one site</text>
+<text x="916" y="680" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">(Sites.Selected) and to what the person can open</text>
+<path d="M682 548 H850 V290 H896" fill="none" stroke="#2f7a3a" stroke-width="3"  marker-end="url(#ar)" />
+<path d="M850 535 H896" fill="none" stroke="#2f7a3a" stroke-width="3"  marker-end="url(#ar)" />
+<rect x="745" y="440" width="0" height="0"/>
+<path d="M880 655 H684" fill="none" stroke="#2f7a3a" stroke-width="3"  marker-end="url(#ar)" />
+<text x="760" y="680" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#2f7a3a;">only this person's</text>
+<text x="760" y="697" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#2f7a3a;">rows and files</text>
+<text x="735" y="538" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#2f7a3a;">as the person</text>
+<polygon points="1500,250 1580,310 1500,370 1420,310" fill="#fff" stroke="#8d6cc9" stroke-width="2.5"/>
+<text x="1500" y="305" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#5c3d99;">Output</text>
+<text x="1500" y="326" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#5c3d99;">check</text>
+<path d="M540 662 V772 H1388 V310 H1416" fill="none" stroke="#5c3d99" stroke-width="2.5"  marker-end="url(#ar)" />
+<text x="552" y="720" text-anchor="start" style="font-size:15px;font-weight:700;fill:#5c3d99;">draft answer</text>
+<rect x="1608" y="236" width="72" height="30" rx="6" fill="#e3f3e5" stroke="#5aa864" stroke-width="2" />
+<text x="1644" y="257" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#2f7a3a;">Pass</text>
+<path d="M1580 310 H1700" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjM5Ij48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9IlNWR0NvOXhwbVpXIiB4MT0iMTcuMzcyJSIgeDI9IjgyLjYyOCUiIHkxPSItNi41MSUiIHkyPSIxMDYuNTElIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjNWE2MmMzIi8+PHN0b3Agb2Zmc2V0PSI1MCUiIHN0b3AtY29sb3I9IiM0ZDU1YmQiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9IiMzOTQwYWIiLz48L2xpbmVhckdyYWRpZW50PjxwYXRoIGlkPSJTVkdoSkNVZ2VNbiIgZD0iTTEzNi45MyA2NC40NzZ2MTIuOGEzMi43IDMyLjcgMCAwIDEtNS45NTMtLjk1MmEzOC43IDM4LjcgMCAwIDEtMjYuNzktMjIuNzQyaDIxLjg0OGM2LjAwOC4wMjIgMTAuODcyIDQuODg3IDEwLjg5NSAxMC44OTQiLz48L2RlZnM+PHBhdGggZmlsbD0iIzUwNTljOSIgZD0iTTE3OC41NjMgODkuMzAyaDY2LjEyNWM2LjI0OCAwIDExLjMxMiA1LjA2NSAxMS4zMTIgMTEuMzEydjYwLjIzMWMwIDIyLjk2LTE4LjYxMyA0MS41NzQtNDEuNTczIDQxLjU3NGgtLjE5N2MtMjIuOTYuMDAzLTQxLjU3Ni0xOC42MDctNDEuNTc5LTQxLjU2OFY5NS4yMTVhNS45MSA1LjkxIDAgMCAxIDUuOTEyLTUuOTEzIi8+PGNpcmNsZSBjeD0iMjIzLjI1NiIgY3k9IjUwLjYwNSIgcj0iMjYuNzkxIiBmaWxsPSIjNTA1OWM5Ii8+PGNpcmNsZSBjeD0iMTM5LjkwNyIgY3k9IjM4LjY5OCIgcj0iMzguNjk4IiBmaWxsPSIjN2I4M2ViIi8+PHBhdGggZmlsbD0iIzdiODNlYiIgZD0iTTE5MS41MDYgODkuMzAySDgyLjM1NWMtNi4xNzMuMTUzLTExLjA1NiA1LjI3Ni0xMC45MTMgMTEuNDQ5djY4LjY5N2MtLjg2MiAzNy4wNDQgMjguNDQ1IDY3Ljc4NSA2NS40ODggNjguNjkyYzM3LjA0My0uOTA3IDY2LjM1LTMxLjY0OCA2NS40ODktNjguNjkydi02OC42OTdjLjE0My02LjE3My00Ljc0LTExLjI5Ni0xMC45MTMtMTEuNDQ5Ii8+PHBhdGggZD0iTTE0Mi44ODQgODkuMzAydjk2LjI2OGExMC45NiAxMC45NiAwIDAgMS02Ljc4NyAxMC4wNjJjLTEuMy41NS0yLjY5Ny44MzMtNC4xMDguODMzSDc2LjY4Yy0uNzc0LTEuOTY1LTEuNDg4LTMuOTMtMi4wODQtNS45NTNhNzIuNSA3Mi41IDAgMCAxLTMuMTU1LTIxLjA3NnYtNjguNzAzYy0uMTQzLTYuMTYzIDQuNzMyLTExLjI3OCAxMC44OTUtMTEuNDN6IiBvcGFjaXR5PSIuMSIvPjxwYXRoIGQ9Ik0xMzYuOTMgODkuMzAydjEwMi4yMjJjMCAxLjQxMS0uMjgzIDIuODA4LS44MzMgNC4xMDhhMTAuOTYgMTAuOTYgMCAwIDEtMTAuMDYyIDYuNzg3SDc5LjQ4Yy0xLjAxMi0xLjk2NS0xLjk2NS0zLjkzLTIuNzk4LTUuOTU0YTU5IDU5IDAgMCAxLTIuMDg0LTUuOTUzYTcyLjUgNzIuNSAwIDAgMS0zLjE1NS0yMS4wNzZ2LTY4LjcwM2MtLjE0My02LjE2MyA0LjczMi0xMS4yNzggMTAuODk1LTExLjQzeiIgb3BhY2l0eT0iLjIiLz48cGF0aCBkPSJNMTM2LjkzIDg5LjMwMnY5MC4zMTVjLS4wNDUgNS45OTgtNC44OTYgMTAuODUtMTAuODk1IDEwLjg5NUg3NC41OTdhNzIuNSA3Mi41IDAgMCAxLTMuMTU1LTIxLjA3NnYtNjguNzAzYy0uMTQzLTYuMTYzIDQuNzMyLTExLjI3OCAxMC44OTUtMTEuNDN6IiBvcGFjaXR5PSIuMiIvPjxwYXRoIGQ9Ik0xMzAuOTc3IDg5LjMwMnY5MC4zMTVjLS4wNDYgNS45OTgtNC44OTcgMTAuODUtMTAuODk1IDEwLjg5NUg3NC41OTdhNzIuNSA3Mi41IDAgMCAxLTMuMTU1LTIxLjA3NnYtNjguNzAzYy0uMTQzLTYuMTYzIDQuNzMyLTExLjI3OCAxMC44OTUtMTEuNDN6IiBvcGFjaXR5PSIuMiIvPjxwYXRoIGQ9Ik0xNDIuODg0IDU4LjUyM3YxOC43NTNjLTEuMDEyLjA2LTEuOTY1LjEyLTIuOTc3LjEycy0xLjk2NS0uMDYtMi45NzctLjEyYTMyLjcgMzIuNyAwIDAgMS01Ljk1My0uOTUyYTM4LjcgMzguNyAwIDAgMS0yNi43OTEtMjIuNzQyYTMzIDMzIDAgMCAxLTEuOTA1LTUuOTU0aDI5LjcwOGM2LjAwNy4wMjMgMTAuODcyIDQuODg3IDEwLjg5NSAxMC44OTUiIG9wYWNpdHk9Ii4xIi8+PHVzZSBocmVmPSIjU1ZHaEpDVWdlTW4iIG9wYWNpdHk9Ii4yIi8+PHVzZSBocmVmPSIjU1ZHaEpDVWdlTW4iIG9wYWNpdHk9Ii4yIi8+PHBhdGggZD0iTTEzMC45NzcgNjQuNDc2djExLjg0OGEzOC43IDM4LjcgMCAwIDEtMjYuNzkxLTIyLjc0M2gxNS44OTZjNi4wMDguMDIzIDEwLjg3MiA0Ljg4OCAxMC44OTUgMTAuODk1IiBvcGFjaXR5PSIuMiIvPjxwYXRoIGZpbGw9InVybCgjU1ZHQ285eHBtWlcpIiBkPSJNMTAuOTEzIDUzLjU4MWgxMDkuMTVjNi4wMjggMCAxMC45MTQgNC44ODYgMTAuOTE0IDEwLjkxM3YxMDkuMTUxYzAgNi4wMjctNC44ODYgMTAuOTEzLTEwLjkxMyAxMC45MTNIMTAuOTEzQzQuODg2IDE4NC41NTggMCAxNzkuNjcyIDAgMTczLjY0NVY2NC40OTVDMCA1OC40NjYgNC44ODYgNTMuNTggMTAuOTEzIDUzLjU4Ii8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTk0LjIwOCA5NS4xMjVoLTIxLjgydjU5LjQxNkg1OC40ODdWOTUuMTI1SDM2Ljc2OVY4My41OTloNTcuNDM5eiIvPjwvc3ZnPg==" x="1712" y="282" width="46" height="43"/>
+<text x="1735" y="348" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#1f2a36;">Answer in Teams</text>
+<text x="1735" y="368" text-anchor="middle" style="font-size:15px;font-weight:400;fill:#5a6672;">with source links</text>
+<rect x="1512" y="396" width="70" height="30" rx="6" fill="#fbe7e7" stroke="#d08a8a" stroke-width="2" />
+<text x="1547" y="417" text-anchor="middle" style="font-size:15px;font-weight:700;fill:#a03030;">Block</text>
+<path d="M1500 370 V450" fill="none" stroke="#1f2a36" stroke-width="2.5"  marker-end="url(#ar)" />
+<rect x="1420" y="454" width="170" height="52" rx="10" fill="#fff" stroke="#b9c1c9" stroke-width="2" />
+<text x="1505" y="486" text-anchor="middle" style="font-size:16px;font-weight:600;fill:#1f2a36;">Safe reply, no data</text>
+<rect x="1612" y="400" width="262" height="140" rx="10" fill="#fff" stroke="#8d6cc9" stroke-width="2" />
+<circle cx="1654" cy="436" r="18" fill="#7a4fc4"/><rect x="1646" y="452" width="16" height="12" rx="3" fill="#7a4fc4"/><path d="M1644 440 l7 -7 l6 6 l8 -9" stroke="#fff" stroke-width="3" fill="none"/>
+<text x="1690" y="440" text-anchor="start" style="font-size:17px;font-weight:700;fill:#1f2a36;">App Insights</text>
+<text x="1690" y="462" text-anchor="start" style="font-size:15px;font-weight:400;fill:#3a4652;">logs tools, tokens, cost</text>
+<text x="1626" y="500" text-anchor="start" style="font-size:15px;font-weight:600;fill:#5c3d99;">never the question or name</text>
+<rect x="1420" y="560" width="454" height="182" rx="10" fill="#fff" stroke="#8d6cc9" stroke-width="2" />
+<text x="1436" y="590" text-anchor="start" style="font-size:19px;font-weight:800;fill:#5c3d99;">Cost guardrails</text>
+<text x="1436" y="622" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">• $0.50/day cap and $5/month budget alert</text>
+<text x="1436" y="652" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">• 40 questions per person per day</text>
+<text x="1436" y="682" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">• One-click kill switch</text>
+<text x="1436" y="712" text-anchor="start" style="font-size:16px;font-weight:400;fill:#1f2a36;">• 90-day dead-man switch (auto shut-off)</text>
+<rect x="30" y="784" width="1490" height="96" rx="14" fill="#edf7ee" stroke="#5aa864" stroke-width="2.5" />
+<text x="52" y="826" text-anchor="start" style="font-size:24px;font-weight:800;fill:#1f2a36;">Data sources</text>
+<line x1="230" y1="800" x2="230" y2="864" stroke="#1f2a36" stroke-width="2"/>
+<text x="250" y="822" text-anchor="start" style="font-size:18px;font-weight:600;fill:#1f2a36;">One common procure-to-pay pattern. Any software or human process could fill SQL and SharePoint.</text>
+<text x="250" y="852" text-anchor="start" style="font-size:16px;font-weight:400;fill:#3a4652;">ERP / P2P platform  →  nightly copy to reporting database  •  Accounts Payable files invoice PDFs  •  Procurement files contracts and policies</text>
+<rect x="30" y="894" width="1490" height="62" rx="12" fill="#eaf2fb" stroke="#2f78c4" stroke-width="2" />
+<image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMTk5Ij48cGF0aCBkPSJNMTE4LjQzMiAxODcuNjk4YzMyLjg5LTUuODEgNjAuMDU1LTEwLjYxOCA2MC4zNjctMTAuNjg0bC41NjgtLjEybC0zMS4wNTItMzYuOTM1Yy0xNy4wNzgtMjAuMzE0LTMxLjA1MS0zNy4wMTQtMzEuMDUxLTM3LjExYzAtLjE4MiAzMi4wNjMtODguNDc3IDMyLjI0My04OC43OTJjLjA2LS4xMDUgMjEuODggMzcuNTY3IDUyLjg5MyA5MS4zMmMyOS4wMzUgNTAuMzIzIDUyLjk3MyA5MS44MTUgNTMuMTk1IDkyLjIwM2wuNDA1LjcwN2wtOTguNjg0LS4wMTJsLTk4LjY4NC0uMDEzbDU5LjgtMTAuNTY0ek0wIDE3Ni40MzVjMC0uMDUyIDE0LjYzMS0yNS40NTEgMzIuNTE0LTU2LjQ0MmwzMi41MTQtNTYuMzQ3bDM3Ljg5MS0zMS43OTlDMTIzLjc2IDE0LjM1OCAxNDAuODY3LjAyNyAxNDAuOTM1LjAwMWMuMDY5LS4wMjYtLjIwNS42NjQtLjYwOSAxLjUzNHMtMTguOTE5IDQwLjU4Mi00MS4xNDUgODguMjVsLTQwLjQxIDg2LjY3bC0yOS4zODYuMDM3Yy0xNi4xNjIuMDItMjkuMzg1LS4wMDUtMjkuMzg1LS4wNTd6IiBmaWxsPSIjMDA4OUQ2IiBmaWxsLXJ1bGU9Im5vbnplcm8iLz48L3N2Zz4=" x="48" y="909" width="40" height="31"/>
+<text x="100" y="932" text-anchor="start" style="font-size:20px;font-weight:800;fill:#1d5a99;">Security &amp; governance</text>
+<line x1="335" y1="906" x2="335" y2="944" stroke="#1d5a99" stroke-width="2"/>
+<text x="352" y="932" text-anchor="start" style="font-size:17px;font-weight:400;fill:#1f2a36;">Entra ID SSO • On-behalf-of tokens • SQL row-level security • Sites.Selected • Read-only tools • Cost caps • Bicep IaC, approved deploys</text>
+<text x="30" y="1000" text-anchor="start" style="font-size:15px;font-weight:400;fill:#6b7682;">Corvane Industries is a fictional company and all data is made up.</text></svg></body></html>

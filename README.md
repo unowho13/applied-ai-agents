@@ -27,12 +27,9 @@ The internal agent is the harder case: five test users with different roles ask 
 | No secrets anywhere | Managed identities and federated credentials; GitHub deploys sign in with OIDC; SQL is Microsoft Entra only | [`infra/p2p/main.bicep`](infra/p2p/main.bicep), [`.github/workflows/`](.github/workflows/) |
 | Logs keep cost, not conversations | One line per question with tools, tokens and cost; never the question text or names | [`bot.py`](endpoints/p2p-bot/bot.py) |
 
-```
-Teams user ──SSO──▶ Azure Bot ──▶ Function app (Microsoft 365 Agents SDK) ──▶ gpt-4.1-mini (Foundry)
-                                    │ on-behalf-of token for the user
-                                    ├──▶ Azure SQL as the user (row-level security decides the rows)
-                                    └──▶ SharePoint via Microsoft Graph as the user (SharePoint decides the documents)
-```
+![Procurement Q&A (Azure) architecture in four stages: 01 sign-in (employee in Microsoft Teams, Microsoft Entra ID single sign-on, who sees what), 02 AI agent (Azure Bot Service, Azure Functions, four steps from reading the question to writing the answer, gpt-4.1-mini in Azure AI Foundry), 03 secured data read as the person (Azure SQL with row-level security; SharePoint through Microsoft Graph with Sites.Selected), 04 answer and guardrails (output check, answer in Teams with sources, App Insights logging, cost caps), plus the data sources and security bars](docs/procurement-qa-azure/architecture.png)
+
+Source: [`docs/procurement-qa-azure/architecture.html`](docs/procurement-qa-azure/architecture.html) (self-contained SVG; render at 1920x1080, scale 2, with any headless browser).
 
 The demo data is a fictional multinational, Corvane Industries (US, UK, Germany, Japan): 13 SQL tables, policies, contracts and invoice PDFs, five test personas and 53 planted facts, each tagged with who may and may not see it. It is generated from one seeded script, so the data and the answer key never drift apart.
 
