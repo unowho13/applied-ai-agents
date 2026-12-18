@@ -1,4 +1,4 @@
-// Procurement Assistant prod. Object IDs, the admin sign-in name and budget emails come from the workflow (GitHub variables).
+// Procurement Q&A (Azure) prod. Object IDs, the admin sign-in name and budget emails come from the workflow (GitHub variables).
 using 'main.bicep'
 
 param env = 'prod'

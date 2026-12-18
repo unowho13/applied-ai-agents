@@ -1,4 +1,4 @@
-# Infrastructure as code for the Procurement Assistant (P2P Internal Azure Agent) (infra/p2p/main.bicep).
+# Infrastructure as code for Procurement Q&A (Azure), the P2P Internal Azure Agent, (infra/p2p/main.bicep).
 # - Pull requests: compile the Bicep and both parameter files (no Azure sign-in).
 # - Manual run: what-if (shows every change, creates nothing), or apply.
 #   Runs in GitHub environment p2p-<env>-infra with its own Azure identity (id-github-p2p-<env>-infra:

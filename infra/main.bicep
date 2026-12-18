@@ -60,7 +60,7 @@ param createDeployIdentity bool = false
 param githubSubject string = ''
 @description('Role definition ID of "Foundry User", looked up by name at deploy time.')
 param foundryUserRoleId string
-@description('Principal IDs from other stacks that may call this Foundry project (e.g. the P2P agent Function app of the Procurement Assistant). They reuse this model deployment because the subscription quota is fully used.')
+@description('Principal IDs from other stacks that may call this Foundry project (e.g. the P2P agent Function app of Procurement Q&A (Azure)). They reuse this model deployment because the subscription quota is fully used.')
 param foundryConsumerIds array = []
 
 // ---- Budget (notify only; the hard stops are in the endpoint code)

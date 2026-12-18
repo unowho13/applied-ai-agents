@@ -4,12 +4,14 @@ Working AI agents on Microsoft Azure, built with Claude Code, with the infrastru
 
 | Agent | What it is | Status | Write-up |
 |---|---|---|---|
-| **Procurement Assistant** | Internal agent in Microsoft Teams that answers procure-to-pay questions from Azure SQL and SharePoint **as the signed-in person**, so each person sees only what they are allowed to see | Dev, tested as real test users | [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/) |
+| **Procurement Q&A (Azure)** | Internal agent in Microsoft Teams that answers procure-to-pay questions from Azure SQL and SharePoint **as the signed-in person**, so each person sees only what they are allowed to see | Dev, tested as real test users | [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/) |
 | **Site assistant** | This website's public agent: answers questions about the site's calculators and Insights | Live on [applied-ai-center.com](https://applied-ai-center.com) | [Building a public AI assistant for this site on Microsoft Foundry](https://applied-ai-center.com/insights/ai-built-public-site-assistant-agent/) |
+
+Next: **Procurement Q&A (Copilot Studio)**, the same scenario in Copilot Studio, and **Procurement Orchestrator**, a Teams agent that routes each question to the standalone agents as the signed-in person ([why Azure for the orchestrator](https://applied-ai-center.com/insights/microsoft-agent-orchestration-copilot-studio-vs-azure/)).
 
 Both were planned with the checklist in [What to consider before building any AI agent](https://applied-ai-center.com/insights/what-to-consider-before-building-an-ai-agent/).
 
-## Procurement Assistant: what it proves
+## Procurement Q&A (Azure): what it proves
 
 The internal agent is the harder case: five test users with different roles ask the same question and each gets a different, correct answer, and none of them can talk it into showing more.
 
@@ -56,9 +58,9 @@ Details: [agents/README.md](agents/README.md)
 |---|---|
 | `agents/` | Agent definitions (model, instructions, knowledge, limits, input/output boundaries) and test questions |
 | `endpoints/chat/` | The site assistant's public chat endpoint (Azure Functions, Python) |
-| `endpoints/p2p-bot/` | The Procurement Assistant (Microsoft 365 Agents SDK on Azure Functions) |
+| `endpoints/p2p-bot/` | Procurement Q&A (Azure): Microsoft 365 Agents SDK on Azure Functions |
 | `demo-data/procure-to-pay/` | Seeded demo company: SQL data, SharePoint documents, personas, answer key |
-| `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for the Procurement Assistant |
+| `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for Procurement Q&A (Azure) |
 | `scripts/` | Knowledge pack builder, eval scorecard, output guard, agent publishing |
 | `test/` | Unit and integration tests for both agents |
 | `.github/workflows/` | PR checks, evals, deploys, daily and weekly health checks; all keyless (OIDC) |
@@ -66,7 +68,7 @@ Details: [agents/README.md](agents/README.md)
 ## Run the tests
 
 ```
-python3 -m unittest discover -s test -p 'test_p2p*.py'      # Procurement Assistant, no cloud needed
+python3 -m unittest discover -s test -p 'test_p2p*.py'      # Procurement Q&A (Azure), no cloud needed
 git clone https://github.com/unowho13/ROICalculator site-src
 python3 -m unittest discover -s test -p 'test_*.py'         # everything, including the site assistant
 ```

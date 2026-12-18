@@ -1,4 +1,4 @@
-# Procurement Assistant (P2P Internal Azure Agent)
+# Procurement Q&A (Azure)
 
 A Teams agent (Microsoft 365 Agents SDK, Python, on Azure Functions Flex Consumption) that answers procure-to-pay
 questions over the Corvane demo data. Every answer is built from fixed, read-only SQL tools that run **as the
