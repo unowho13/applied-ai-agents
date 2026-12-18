@@ -1,15 +1,15 @@
-"""Light permission check for the P2P agent, run on the admin's PC: sign in AS A PERSONA (device code), then run
+"""Light permission check for the P2P agent, run on the admin's PC: sign in AS A PERSONA (browser sign-in), then run
 the agent's own SQL and SharePoint tools with that person's tokens and compare with the answer key.
 No model is called, so it costs nothing. It uses the same app registration and consents as the bot.
 
-One-time before use (Cloud Shell), and switch it off again afterwards:
-  az ad app update --id <signInAppClientId> --set isFallbackPublicClient=true    # allow device-code sign-in
-  az ad app update --id <signInAppClientId> --set isFallbackPublicClient=false   # when done
+One-time before use (Cloud Shell): allow browser sign-in from a local script (removal command in README):
+  az ad app update --id <signInAppClientId> --set isFallbackPublicClient=true --public-client-redirect-uris http://localhost
+Device-code sign-in is NOT used: security defaults block it (AADSTS530035).
 
 Run from the repo root (after generate.py, so demo-data/procure-to-pay/out exists):
   python -m pip install msal mssql-python pypdf
-  python infra/p2p/persona-check.py --env dev
-Sign in with the persona's account when asked. Use a private browser window so your admin session isn't used.
+  python infra/p2p/persona-check.py --env dev --user lena.hoffmann@hillslab.onmicrosoft.com
+A browser tab opens: pick or add the persona's account (not your admin one).
 """
 import argparse
 import csv
@@ -27,6 +27,7 @@ sys.path.insert(0, BOT)
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--env", default="dev")
+    ap.add_argument("--user", help="persona UPN to sign in as (pre-fills the sign-in page)")
     a = ap.parse_args()
     cfg = json.load(open(os.path.join(BOT, "settings.json")))[a.env]
     os.environ.update(SQL_SERVER=cfg["sqlServer"], SQL_DATABASE=cfg["sqlDatabase"])
@@ -36,11 +37,8 @@ def main():
     import tools
 
     app = msal.PublicClientApplication(cfg["signInAppClientId"], authority=f"https://login.microsoftonline.com/{cfg['tenantId']}")
-    flow = app.initiate_device_flow(scopes=["https://database.windows.net/user_impersonation"])
-    if "user_code" not in flow:
-        sys.exit(f"Device sign-in not allowed: {flow.get('error_description', flow)}\nDid you set isFallbackPublicClient=true?")
-    print(flow["message"])
-    sql = app.acquire_token_by_device_flow(flow)
+    sql = app.acquire_token_interactive(["https://database.windows.net/user_impersonation"],
+                                        login_hint=a.user, prompt="select_account")
     if "access_token" not in sql:
         sys.exit(f"Sign-in failed: {sql.get('error_description')}")
     acct = app.get_accounts()[0]
