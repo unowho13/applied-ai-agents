@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Seeded generator for the procure-to-pay demo company used by the internal agents (agent #2
-in Azure AI Foundry, agent #3 in Copilot Studio, later internal agents).
+"""Seeded generator for the procure-to-pay demo company used by the internal agents (the Procurement Assistant
+on Azure, the same scenario in Copilot Studio, later internal agents).
 
 One run writes, from the same rows:
   sql/        schema.sql, data.sql (T-SQL for Azure SQL), security.sql (optional row-level security)
@@ -915,7 +915,7 @@ CREATE INDEX IX_Payment_Invoice ON p2p.Payment (InvoiceId);
 GO
 """
 
-SECURITY = """-- Row-level security for the permission-aware agent (agent #2). Apply after schema.sql + data.sql,
+SECURITY = """-- Row-level security for the permission-aware Procurement Assistant. Apply after schema.sql + data.sql,
 -- signed in as the server's Entra admin.
 -- The agent connects AS THE SIGNED-IN USER (on-behalf-of token, Entra-only authentication), so the database
 -- itself decides what each person sees: USER_NAME() is the person's UPN. The prompt and the bot code never

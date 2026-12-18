@@ -24,8 +24,8 @@ svg{position:absolute;left:0;top:0;z-index:1}
 .leg{position:absolute;left:40px;top:1200px;font-size:12.5px;color:#41545b;z-index:2}
 .leg span{margin-right:22px}
 </style></head><body><div id="c">
-<h1>Corvane Industries: procure-to-pay data architecture (agents #2 and #3)</h1>
-<div class="sub">Azure SQL schema p2p (13 tables + optional row-level security) and one SharePoint site. Same rows generate the documents and the eval answer key.</div>
+<h1>Corvane Industries: procure-to-pay data architecture (internal agents)</h1>
+<div class="sub">Azure SQL schema p2p (13 tables + row-level security) and one SharePoint site. Same rows generate the documents and the eval answer key.</div>
 
 <div class="zone" style="left:24px;top:84px;width:1350px;height:330px"></div><div class="zl" style="left:40px;top:76px">Organization and master data</div>
 <div class="zone" style="left:24px;top:434px;width:1350px;height:430px"></div><div class="zl" style="left:40px;top:426px">Procure (order and receive)</div>
@@ -46,8 +46,8 @@ svg{position:absolute;left:0;top:0;z-index:1}
 <div class="t org" id="Budget" style="left:370px;top:290px"><div class="h">Budget <small>56</small></div>
 <div class="r">CostCenterId + FiscalYear<span class="k pk">PK</span></div><div class="r">BudgetLocal, BudgetUSD</div></div>
 
-<div class="t sec" id="UserAccess" style="left:1030px;top:100px"><div class="h">UserAccess (RLS, optional)</div>
-<div class="r">Upn + CostCenterId<span class="k pk">PK</span></div><div class="r">PersonaId</div><div class="r">Security policy filters PO, lines,</div><div class="r">receipts, invoices, payments,</div><div class="r">contracts, budgets by</div><div class="r">SESSION_CONTEXT('upn')</div></div>
+<div class="t sec" id="UserAccess" style="left:1030px;top:100px"><div class="h">UserAccess (row-level security)</div>
+<div class="r">Upn + CostCenterId<span class="k pk">PK</span></div><div class="r">PersonaId</div><div class="r">Security policy filters PO, lines,</div><div class="r">receipts, invoices, payments,</div><div class="r">contracts, budgets by</div><div class="r">USER_NAME() = signed-in UPN</div></div>
 
 <div class="t" id="Vendor" style="left:40px;top:460px"><div class="h">Vendor <small>280</small></div>
 <div class="r">VendorId<span class="k pk">PK</span></div><div class="r">Name, CountryCode, Currency</div><div class="r">Category, PaymentTerms</div><div class="r">TaxId (VAT / EIN / JP T-no.)</div><div class="r">Status, StatusReason, StatusDate</div><div class="r">RiskRating, Preferred</div></div>
@@ -91,8 +91,8 @@ svg{position:absolute;left:0;top:0;z-index:1}
 <tr><td>Lena Hoffmann, Plant Manager (DE)</td><td>DE-MFG only</td></tr>
 <tr><td>Tom Whitfield, Engineer (UK)</td><td>Policies only, no rows</td></tr></table></div></div>
 
-<div class="panel" id="Agent" style="top:720px;border-color:#b84a14"><div class="h" style="background:#b84a14">Agent #2 (Foundry) / #3 (Copilot Studio)</div><div class="b">
-Signed-in user's token → UPN → SQL session context (never from the prompt) and SharePoint search as that user. Answers checked against <b>answer-key.json</b>: 53 planted facts, each with visibleTo / hiddenFrom for permission-leak evals.</div></div>
+<div class="panel" id="Agent" style="top:720px;border-color:#b84a14"><div class="h" style="background:#b84a14">Procurement Assistant (Azure) / Copilot Studio version</div><div class="b">
+Signed-in user's token → on-behalf-of → Azure SQL and SharePoint (Graph) as that user, so the data decides access, never the prompt. Answers checked against <b>answer-key.json</b>: 53 planted facts, each with visibleTo / hiddenFrom for permission-leak evals.</div></div>
 
 <div class="leg"><span>━ Foreign key (SQL constraint)</span><span>┅ Logical join (no constraint)</span><span><b style="color:#4f6b2a">■</b> Org</span><span><b style="color:#0f5f78">■</b> Transactions</span><span><b style="color:#6b4f8a">■</b> Reference</span><span><b style="color:#9b2c2c">■</b> Security</span><span><b style="color:#2b5797">■</b> SharePoint</span></div>
 <svg id="s" width="1880" height="1240"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b7a84"/></marker></defs></svg>

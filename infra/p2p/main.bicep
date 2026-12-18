@@ -1,4 +1,4 @@
-// Infrastructure for agent #2, the P2P Internal Azure Agent, in one environment (dev or prod).
+// Infrastructure for the Procurement Assistant (P2P Internal Azure Agent) in one environment (dev or prod).
 // Own resource group (rg-p2p-<env>) so its budget, blast radius and deploy identity are separate from
 // the site assistant. It REUSES the existing Foundry project and gpt-4.1-mini deployment in rg-agents-<env>:
 // the subscription's gpt-4.1-mini quota (200K TPM) is fully used by the site assistant's dev + prod deployments.

@@ -1,8 +1,8 @@
-# Agent #2 infrastructure: P2P Internal Azure Agent
+# Procurement Assistant infrastructure (P2P Internal Azure Agent)
 
 A permission-aware Teams agent over the Corvane procure-to-pay demo data (Azure SQL + SharePoint). Built as a
 **custom engine agent** (Microsoft 365 Agents SDK) so the signed-in user's identity reaches the data: Teams does
-not forward the user's token to Foundry-published agents, so the bot does the on-behalf-of (OBO) exchange itself.
+not forward the user's token to Foundry-published agents, so the bot does the on-behalf-of (OBO) exchange itself. Bot code: [endpoints/p2p-bot](../../endpoints/p2p-bot/README.md). Write-up: [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/), and for why every Azure change goes through Bicep: [Azure portal vs CLI vs Bicep](https://applied-ai-center.com/insights/azure-portal-vs-cli-vs-bicep/).
 
 ```
 Teams user ──SSO──▶ Azure Bot (F0) ──▶ Function app (bot, Agents SDK) ──model call──▶ Foundry project (rg-agents-<env>, reused)
@@ -55,7 +55,7 @@ The database is Entra-only and you are its admin. Row-level security applies to 
 3. Portal > SQL server `sql-p2p-<env>-cus-1187` > Networking > **Add your client IPv4 address** > Save (remove it again when done).
 4. From the repo root, run each file in order (a browser sign-in may open; the first connection can take ~1 minute while the paused database wakes up, so just re-run on a timeout):
 ```
-$S = "tcp:sql-p2p-dev-cus-1187.database.windows.net,1433"; $D = "sqldb-p2p-dev"; $U = "joel@hillslab.onmicrosoft.com"
+$S = "tcp:sql-p2p-dev-cus-1187.database.windows.net,1433"; $D = "sqldb-p2p-dev"; $U = "<your admin UPN>"
 sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -b -i demo-data/procure-to-pay/out/sql/schema.sql
 sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -b -i demo-data/procure-to-pay/out/sql/data.sql
 sqlcmd -S $S -d $D -U $U --authentication-method ActiveDirectoryInteractive -b -i demo-data/procure-to-pay/out/sql/security.sql

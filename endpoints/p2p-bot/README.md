@@ -1,8 +1,10 @@
-# P2P Internal Azure Agent (bot)
+# Procurement Assistant (P2P Internal Azure Agent)
 
 A Teams agent (Microsoft 365 Agents SDK, Python, on Azure Functions Flex Consumption) that answers procure-to-pay
 questions over the Corvane demo data. Every answer is built from fixed, read-only SQL tools that run **as the
 signed-in person**, so Azure SQL row-level security decides what each person can see.
+
+Write-up (why the data layer enforces permissions, time spent, costs, platform surprises): [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/).
 
 ```
 Teams (SSO) -> Azure Bot -> Function app (this code) -> gpt-4.1-mini (Foundry, store=False)
