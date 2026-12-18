@@ -51,9 +51,9 @@ def manifest(env):
         "bots": [{"botId": bot, "scopes": ["personal"], "supportsFiles": False, "isNotificationOnly": False,
                   "commandLists": [{"scopes": ["personal"], "commands": [
                       {"title": "Which invoices are on hold?", "description": "Invoices you can see that are blocked from payment"},
-                      {"title": "What is a manager's approval limit?", "description": "From the purchasing policy"},
+                      {"title": "What is a manager's limit?", "description": "From the purchasing policy"},
                       {"title": "What was my spend in 2026?", "description": "Spend for the cost centers you own"},
-                      {"title": "Which vendors did we pay the most this year?", "description": "Top vendors you can see"}]}]}],
+                      {"title": "Top vendors this year?", "description": "Top vendors you can see"}]}]}],
         "permissions": ["identity", "messageTeamMembers"],
         "validDomains": ["token.botframework.com"],
         "webApplicationInfo": {"id": sso, "resource": f"api://botid-{bot}"},
@@ -66,8 +66,11 @@ def main():
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         icons(tmp)
+        m = manifest(env)
+        for c in m["bots"][0]["commandLists"][0]["commands"]:  # Teams schema limits
+            assert len(c["title"]) <= 32 and len(c["description"]) <= 128, c
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("manifest.json", json.dumps(manifest(env), indent=2))
+            z.writestr("manifest.json", json.dumps(m, indent=2))
             z.write(os.path.join(tmp, "color.png"), "color.png")
             z.write(os.path.join(tmp, "outline.png"), "outline.png")
     print(out)
