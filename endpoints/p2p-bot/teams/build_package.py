@@ -12,17 +12,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP_IDS = {"dev": "577bbdb3-d1a4-4f65-893f-88789ba127a1"}  # stable Teams app id per environment
 
 
+def _receipt(d, k, fg, bg):
+    """Invoice with text lines and a check badge: procurement + permission-checked. k = scale (1 = 192 px)."""
+    d.rounded_rectangle((52*k, 30*k, 132*k, 158*k), 10*k, fill=fg)
+    for i, w in enumerate((56, 44, 56, 32)):
+        y = (58 + i * 20) * k
+        d.rounded_rectangle((68*k, y, (68 + w)*k, y + 8*k), 4*k, fill=bg)
+    d.ellipse((104*k, 108*k, 164*k, 168*k), fill=fg, outline=bg, width=6*k)
+    d.line([(118*k, 139*k), (130*k, 151*k), (151*k, 126*k)], fill=bg, width=9*k, joint="curve")
+
+
 def icons(tmp):
-    color = Image.new("RGB", (192, 192), "#0f5f78")
-    d = ImageDraw.Draw(color)
-    d.rounded_rectangle((36, 52, 156, 140), 14, outline="white", width=8)
-    d.polygon([(60, 140), (60, 168), (92, 140)], fill="white")
-    color.save(os.path.join(tmp, "color.png"))
-    outline = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    d = ImageDraw.Draw(outline)
-    d.rounded_rectangle((5, 7, 27, 21), 3, outline="white", width=2)
-    d.polygon([(9, 21), (9, 26), (14, 21)], fill="white")
-    outline.save(os.path.join(tmp, "outline.png"))
+    k = 4  # draw large, then downsample for smooth edges
+    big = Image.new("RGB", (192*k, 192*k), "#0f5f78")
+    _receipt(ImageDraw.Draw(big), k, "white", "#0f5f78")
+    big.resize((192, 192), Image.LANCZOS).save(os.path.join(tmp, "color.png"))
+    # outline: white on transparent, 32x32
+    big = Image.new("RGBA", (192*k, 192*k), (0, 0, 0, 0))
+    _receipt(ImageDraw.Draw(big), k, "white", (0, 0, 0, 0))
+    big.resize((32, 32), Image.LANCZOS).save(os.path.join(tmp, "outline.png"))
 
 
 def manifest(env):
@@ -31,16 +39,21 @@ def manifest(env):
     return {
         "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
         "manifestVersion": "1.19",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "id": APP_IDS[env],
         "developer": {"name": "Applied AI Center", "websiteUrl": "https://applied-ai-center.com",
                       "privacyUrl": "https://applied-ai-center.com", "termsOfUseUrl": "https://applied-ai-center.com"},
-        "name": {"short": f"P2P Agent ({env})", "full": f"P2P Internal Azure Agent ({env})"},
+        "name": {"short": "Procurement Assistant", "full": f"Corvane Procurement Assistant ({env})"},
         "description": {"short": "Ask about purchase orders, invoices and contracts you may see.",
                         "full": "Demo agent over fictional procure-to-pay data. It signs in as you, so you only ever see what you are allowed to see."},
         "icons": {"color": "color.png", "outline": "outline.png"},
         "accentColor": "#0F5F78",
-        "bots": [{"botId": bot, "scopes": ["personal"], "supportsFiles": False, "isNotificationOnly": False}],
+        "bots": [{"botId": bot, "scopes": ["personal"], "supportsFiles": False, "isNotificationOnly": False,
+                  "commandLists": [{"scopes": ["personal"], "commands": [
+                      {"title": "Which invoices are on hold?", "description": "Invoices you can see that are blocked from payment"},
+                      {"title": "What is a manager's approval limit?", "description": "From the purchasing policy"},
+                      {"title": "What was my spend in 2026?", "description": "Spend for the cost centers you own"},
+                      {"title": "Which vendors did we pay the most this year?", "description": "Top vendors you can see"}]}]}],
         "permissions": ["identity", "messageTeamMembers"],
         "validDomains": ["token.botframework.com"],
         "webApplicationInfo": {"id": sso, "resource": f"api://botid-{bot}"},
