@@ -6,11 +6,7 @@ signed-in person**, so Azure SQL row-level security decides what each person can
 
 Write-up (why the data layer enforces permissions, time spent, costs, platform surprises): [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/).
 
-```
-Teams (SSO) -> Azure Bot -> Function app (this code) -> gpt-4.1-mini (Foundry, store=False)
-                                  |  on-behalf-of token for the user
-                                  +-> Azure SQL as the user (RLS on USER_NAME())
-```
+![Procurement Q&A (Azure) architecture in four stages: 01 sign-in (employee in Microsoft Teams, Microsoft Entra ID single sign-on, who sees what), 02 AI agent (Azure Bot Service, Azure Functions, four steps from reading the question to writing the answer, gpt-4.1-mini in Azure AI Foundry), 03 secured data read as the person (Azure SQL with row-level security; SharePoint through Microsoft Graph with Sites.Selected), 04 answer and guardrails (output check, answer in Teams with sources, App Insights logging, cost caps), plus the data sources and security bars](../../docs/procurement-qa-azure/architecture.png)
 
 | File | What it does |
 |---|---|
