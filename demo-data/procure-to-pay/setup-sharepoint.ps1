@@ -123,7 +123,7 @@ if (-not $SkipUpload) {
     Write-Host "Uploaded $($files.Count) files."
 }
 
-# 6. Agent access: Sites.Selected grant for this site only. The Procurement Assistant uses DELEGATED Sites.Selected (on behalf
+# 6. Agent access: Sites.Selected grant for this site only. Procurement Q&A (Azure) uses DELEGATED Sites.Selected (on behalf
 #    of the signed-in user), so it reaches only this site AND only what that user may open. Nothing broader.
 if ($AgentAppId) {
     Write-Host '[6/6] Agent site grant...'

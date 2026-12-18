@@ -1,10 +1,10 @@
 # User stories by persona
 
-Current state = what the Procurement Assistant must do (each story has exact answers in `answer-key.json`). Future state = planned agents.
+Current state = what Procurement Q&A (Azure) must do (each story has exact answers in `answer-key.json`). Future state = planned agents.
 
 | Code | Agent | What it adds |
 |---|---|---|
-| A2 | Azure agent | Procurement Assistant: answers from SharePoint + SQL, permission-aware (Foundry) |
+| A2 | Azure agent | Procurement Q&A (Azure): answers from SharePoint + SQL, permission-aware (Foundry) |
 | A3 | Copilot Studio | Same stories in Copilot Studio, compared with the Azure agent |
 | EX | Extract | AP inbox: invoice PDF to invoice tables |
 | FG | Generate file | Payment-run proposal (Excel), dispute letter (Word) |

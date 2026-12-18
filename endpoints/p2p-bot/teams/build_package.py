@@ -39,11 +39,11 @@ def manifest(env):
     return {
         "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
         "manifestVersion": "1.19",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "id": APP_IDS[env],
         "developer": {"name": "Applied AI Center", "websiteUrl": "https://applied-ai-center.com",
                       "privacyUrl": "https://applied-ai-center.com", "termsOfUseUrl": "https://applied-ai-center.com"},
-        "name": {"short": "Procurement Assistant", "full": f"Corvane Procurement Assistant ({env})"},
+        "name": {"short": "Procurement Q&A (Azure)", "full": f"Corvane Procurement Q&A, Azure ({env})"},
         "description": {"short": "Ask about purchase orders, invoices and contracts you may see.",
                         "full": "Demo agent over fictional procure-to-pay data. It signs in as you, so you only ever see what you are allowed to see."},
         "icons": {"color": "color.png", "outline": "outline.png"},

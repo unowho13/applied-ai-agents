@@ -10,7 +10,7 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 AGENTS = {
-    "A2": ("Azure agent", "Procurement Assistant: answers from SharePoint + SQL, permission-aware (Foundry)", "#0f5f78"),
+    "A2": ("Azure agent", "Procurement Q&A (Azure): answers from SharePoint + SQL, permission-aware (Foundry)", "#0f5f78"),
     "A3": ("Copilot Studio", "Same stories in Copilot Studio, compared with the Azure agent", "#4f6b2a"),
     "EX": ("Extract", "AP inbox: invoice PDF to invoice tables", "#6b4f8a"),
     "FG": ("Generate file", "Payment-run proposal (Excel), dispute letter (Word)", "#2b5797"),
@@ -66,7 +66,7 @@ PERSONAS = [
 
 def write_md(path):
     out = ["# User stories by persona", "",
-           "Current state = what the Procurement Assistant must do (each story has exact answers in `answer-key.json`). Future state = planned agents.", "",
+           "Current state = what Procurement Q&A (Azure) must do (each story has exact answers in `answer-key.json`). Future state = planned agents.", "",
            "| Code | Agent | What it adds |", "|---|---|---|"]
     out += [f"| {k} | {n} | {d} |" for k, (n, d, _) in AGENTS.items()]
     for pid, name, title, scope, cur, guard, fut in PERSONAS:
@@ -86,7 +86,7 @@ def write_html(path):
         guard_html = f'<div class="guard"><b>Must refuse:</b> {e(guard)}.</div>' if guard else ""
         fut_html = "".join(f'<li><span class="tag" style="background:{AGENTS[a][2]}">{e(AGENTS[a][0])}</span> {e(s)}.</li>' for a, s in fut)
         cols.append(f'''<div class="p"><div class="ph"><div class="nm">{e(name)}</div><div class="ti">{e(title)}</div><div class="sc">{e(scope)}</div></div>
-<div class="sec">Now: Procurement Assistant</div><ul>{cur_html}</ul>{guard_html}<div class="sec fut">Next: planned agents</div><ul class="f">{fut_html}</ul></div>''')
+<div class="sec">Now: Procurement Q&A (Azure)</div><ul>{cur_html}</ul>{guard_html}<div class="sec fut">Next: planned agents</div><ul class="f">{fut_html}</ul></div>''')
     legend = "".join(f'<span><i style="background:{c}"></i><b>{e(n)}</b> {e(d)}</span>' for n, d, c in AGENTS.values())
     doc = f'''<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 body{{margin:0;font-family:Segoe UI,Arial,sans-serif;color:#1d2a30;background:#fff}}

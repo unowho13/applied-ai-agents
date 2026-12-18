@@ -1,6 +1,6 @@
 # Procure-to-pay demo data (internal agents)
 
-Content for the internal agents: the Procurement Assistant (permission-aware Azure agent over SharePoint + Azure SQL, see [its write-up](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/)), the same scenario in Copilot Studio, and later internal agents (invoice extraction, spend reports, flagging, policy Q&A). It is content only: no approval workflow or procurement app is built.
+Content for the internal agents: Procurement Q&A (Azure), a permission-aware Azure agent over SharePoint + Azure SQL (see [its write-up](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/)), Procurement Q&A (Copilot Studio), the same scenario in Copilot Studio, and later internal agents (invoice extraction, spend reports, flagging, policy Q&A). It is content only: no approval workflow or procurement app is built.
 
 | What | Value |
 |---|---|
@@ -23,7 +23,7 @@ Source: `docs/data-architecture.html` (edit it, then re-render the PNG with a he
 
 ## User stories
 
-![User stories for the five personas: what the Procurement Assistant must do now, what each persona must be refused, and the stories planned for later agents (extraction, file generation, multi-step with ServiceNow, image analysis, ML vs LLM)](docs/user-stories.png)
+![User stories for the five personas: what Procurement Q&A (Azure) must do now, what each persona must be refused, and the stories planned for later agents (extraction, file generation, multi-step with ServiceNow, image analysis, ML vs LLM)](docs/user-stories.png)
 
 Source of truth: `docs/stories.py` writes [docs/user-stories.md](docs/user-stories.md) (for tracking) and the HTML behind the image.
 

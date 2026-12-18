@@ -1,4 +1,4 @@
-# Procurement Assistant infrastructure (P2P Internal Azure Agent)
+# Procurement Q&A (Azure) infrastructure
 
 A permission-aware Teams agent over the Corvane procure-to-pay demo data (Azure SQL + SharePoint). Built as a
 **custom engine agent** (Microsoft 365 Agents SDK) so the signed-in user's identity reaches the data: Teams does

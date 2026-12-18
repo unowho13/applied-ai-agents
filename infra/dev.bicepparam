@@ -35,7 +35,7 @@ param corsOrigins = [
   '*'
 ]
 
-// The Procurement Assistant (P2P Internal Azure Agent) Function app reuses this Foundry project's gpt-4.1-mini deployment
+// Procurement Q&A (Azure), the P2P Internal Azure Agent, Function app reuses this Foundry project's gpt-4.1-mini deployment
 // (subscription quota is fully used). Principal ID = infra/p2p apply output functionPrincipalId.
 param foundryConsumerIds = [
   '3ceb0e37-88de-4e19-9017-fc6cd3251e3d'   // func-p2p-dev-eus2-001
