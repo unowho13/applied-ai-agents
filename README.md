@@ -47,6 +47,10 @@ Details: [bot](endpoints/p2p-bot/README.md) · [infrastructure and one-time setu
 | Output checks in code, not just in the prompt | [`scripts/output_guard.py`](scripts/output_guard.py) |
 | Dev and prod as code, prod deploys need an approval, and there is a runbook for when it breaks | [`infra/`](infra/), [`agents/RUNBOOK.md`](agents/RUNBOOK.md) |
 
+![Site assistant architecture in four stages: 01 visitor (chat box with no uploads, invisible Cloudflare Turnstile check, input boundary), 02 endpoint on Azure Functions (checks origin, token and request, per-chat and per-visitor limits, spending caps in code, then asks the agent; Key Vault holds the Turnstile secret), 03 AI agent (Microsoft Foundry prompt agent on gpt-4.1-mini with no tools, the site's own content as its knowledge pack, content filter, strict JSON output, model lifecycle rules), 04 answer and guardrails (output filter in code, plain-text answer, Application Insights logging without the question text, kill switch and budget alert), plus testing, deploy and cost bars](docs/site-assistant/architecture.png)
+
+Source: [`docs/site-assistant/architecture.html`](docs/site-assistant/architecture.html) (self-contained SVG; render at 1920x1080, scale 2, with any headless browser). The full write-up is the Insight [Building a public AI assistant for this site on Microsoft Foundry](https://applied-ai-center.com/insights/ai-built-public-site-assistant-agent/).
+
 Details: [agents/README.md](agents/README.md)
 
 ## Repo map
