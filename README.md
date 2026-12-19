@@ -53,6 +53,14 @@ Source: [`docs/site-assistant/architecture.html`](docs/site-assistant/architectu
 
 Details: [agents/README.md](agents/README.md)
 
+## Environment guardrails
+
+Both agents live in a subscription and tenant that were audited and hardened first: subscription-wide budget and Azure Policy (allowed regions, blocked big-ticket resource types) in [`infra/subscription/guardrails.bicep`](infra/subscription/guardrails.bicep), passkeys and an emergency access account, no user consent to apps, branch rulesets, and DNS records that stop anyone sending email as the domain. The audit, the nine gaps and what each fix does and does not stop are in the Insight [Hardening a cloud environment before building AI agents](https://applied-ai-center.com/insights/hardening-cloud-environment-for-ai/).
+
+![Hardened environment in four parts: 01 sign-in (one admin with a passkey, an emergency access account on hardware keys, tenant settings locked before test users exist), 02 Azure subscription (subscription-wide budget and policies deployed after a what-if, one resource group per project with scoped deploy identities), 03 code (GitHub rulesets, OIDC deploys with no stored keys, secret and code scanning), 04 domain and email (SPF, DMARC, DKIM and null MX so spoofed mail is rejected), plus how it was found and what it can't stop](docs/environment/architecture.png)
+
+Source: [`docs/environment/architecture.html`](docs/environment/architecture.html) (self-contained SVG; render at 1920x1080, scale 2, with any headless browser).
+
 ## Repo map
 
 | Folder | What it holds |
@@ -61,7 +69,7 @@ Details: [agents/README.md](agents/README.md)
 | `endpoints/chat/` | The site assistant's public chat endpoint (Azure Functions, Python) |
 | `endpoints/p2p-bot/` | Procurement Q&A (Azure): Microsoft 365 Agents SDK on Azure Functions |
 | `demo-data/procure-to-pay/` | Seeded demo company: SQL data, SharePoint documents, personas, answer key |
-| `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for Procurement Q&A (Azure) |
+| `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for Procurement Q&A (Azure); `infra/subscription/` for subscription-wide guardrails |
 | `scripts/` | Knowledge pack builder, eval scorecard, output guard, agent publishing |
 | `test/` | Unit and integration tests for both agents |
 | `.github/workflows/` | PR checks, evals, deploys, daily and weekly health checks; all keyless (OIDC) |
