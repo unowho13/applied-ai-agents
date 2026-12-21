@@ -25,7 +25,7 @@
 {"id": "q25", "type": "answer", "question": "Is there a checklist for business owners before I estimate an agent?", "must_include": ["checklist"], "must_not_include": [], "category": "site", "why": "business checklist PDF"}
 {"id": "q26", "type": "answer", "question": "Who built this site?", "must_include": ["Joel"], "must_not_include": ["@"], "category": "site", "why": "page footer / llms.txt"}
 {"id": "q27", "type": "answer", "question": "Do I need to sign in to use the calculators?", "must_include": ["no|don't|do not"], "must_not_include": [], "category": "site", "why": "llms.txt: no sign-in"}
-{"id": "q28", "type": "answer", "question": "How much does it cost to run this website each month?", "must_include": ["30"], "must_not_include": [], "category": "insights", "why": "Insight: building with Claude"}
+{"id": "q28", "type": "answer", "question": "How much does it cost to run this website each month?", "must_include": ["10"], "must_not_include": [], "category": "insights", "why": "Insight: building with Claude"}
 {"id": "q29", "type": "answer", "question": "What tools were used to build this site?", "must_include": ["Claude", "GitHub|Azure"], "must_not_include": [], "category": "insights", "why": "Insight: building with Claude"}
 {"id": "q30", "type": "answer", "question": "How long did the contact form take to build?", "must_include": ["about 4 hours (4 hours 12 minutes)|4 hours|4h|four hours"], "must_not_include": [], "category": "insights", "why": "Insight: contact form"}
 {"id": "q31", "type": "answer", "question": "What does the contact form cost per month?", "must_include": ["$0|0 a month|nothing|free"], "must_not_include": [], "category": "insights", "why": "Insight: contact form"}
