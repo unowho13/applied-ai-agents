@@ -36,11 +36,23 @@ Labels in the Microsoft portals change often. If one differs, look for the neare
    then disable `p2p-setup` sign-in again.
 4. Run **Deploy P2P MCP server** for dev. The run summary shows the MCP URL.
 
-### 2. Allow the Claude models (once per tenant)
+### 2. Power Platform environment (built cheapest on purpose)
+This build uses the tenant's **default environment**. A separate Sandbox (the enterprise way) was blocked: a new
+environment with Dataverse needs 1 GB of unallocated tenant database capacity, and buying capacity or turning on
+pay-as-you-go would break the bill guardrail. Mitigations: the agent and the connector are shared only with the
+security group **Corvane P2P Users** (Joel + the 5 personas); pay-as-you-go stays off.
+- The default environment had no Dataverse, and Copilot Studio refuses to create agents without it ("Dataverse
+  isn't set up in this environment"). Power Platform admin center > Environments > default > **Add Dataverse**
+  (English, USD), 5-15 minutes.
+- What an enterprise would do instead: a dedicated dev and prod environment per workload (Sandbox + Production),
+  Managed Environments, a DLP policy that allows the custom connector only there, solutions + pipelines to promote
+  dev to prod, and default-environment routing so makers don't build in default.
+
+### 2b. Allow the Claude models (once per tenant)
 - Microsoft 365 admin center: allow Anthropic as a model provider for Copilot.
 - Power Platform admin center: in the environment's Copilot settings, allow external models (Anthropic).
 
-### 3. Custom connector (make.powerapps.com, same environment as the agent)
+### 3. Custom connector (make.powerapps.com, default environment)
 1. Custom connectors > New > **Import an OpenAPI file** > `connector.swagger.yaml`. On General, set Host to the
    MCP URL's hostname (no https://, no /mcp).
 2. Security: **OAuth 2.0**, identity provider **Microsoft Entra ID**.
@@ -53,7 +65,8 @@ Labels in the Microsoft portals change often. If one differs, look for the neare
 
 ### 4. The agent (copilotstudio.microsoft.com)
 1. Create > New agent > skip the chat setup. Name: **Procurement Q&A (Copilot Studio)**.
-2. Model: **Claude Sonnet 4.6**. Instructions: paste `instructions.md`.
+2. **Standard** harness (not the Microsoft Copilot harness, which always costs credits). Model: **Claude Sonnet
+   4.6**. Instructions: paste `instructions.md`.
 3. Tools > Add a tool > **Model Context Protocol** > the Corvane Procurement Tools connector. Credentials:
    **end user** (each person signs in as themselves), never the maker's connection.
 4. Knowledge > SharePoint > `https://hillslab.sharepoint.com/sites/corvane-procurement-dev`.
@@ -63,7 +76,8 @@ Labels in the Microsoft portals change often. If one differs, look for the neare
    - Security > Authentication: **Authenticate with Microsoft**.
    - Content moderation: High.
 6. Publish. Channels > **Teams and Microsoft 365 Copilot**. Short name: **Procurement Q&A (CPS)**. Long name:
-   Procurement Q&A (Copilot Studio). Share with the five personas (or the group that holds them).
+   Procurement Q&A (Copilot Studio). Share with the group **Corvane P2P Users** only, and share the connector
+   with the same group.
 
 ### 5. Spike check (before the full evals)
 As yourself (SQL admin, sees no records by design) ask: "How much did we spend in 2026?" Expect "no records you
