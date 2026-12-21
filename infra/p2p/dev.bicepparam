@@ -13,6 +13,7 @@ param tags = {
 
 // Globally unique names carry the 1187 suffix used for prod in the agents stack.
 param storageName = 'stp2pdev1187'
+param mcpStorageName = 'stp2pmcpdev1187'
 param keyVaultName = 'kv-p2p-dev-1187'
 param sqlServerName = 'sql-p2p-dev-cus-1187'
 

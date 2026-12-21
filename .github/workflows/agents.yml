@@ -31,7 +31,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Unit tests
-        run: python3 -m unittest discover -s test -p 'test_*.py' -v
+        run: |
+          python3 -m pip install --quiet "PyJWT[crypto]"   # token checks in the P2P MCP server tests
+          python3 -m unittest discover -s test -p 'test_*.py' -v
       - name: Build knowledge pack (fails if over budget)
         run: python3 scripts/build_knowledge.py site-assistant --summary >> "$GITHUB_STEP_SUMMARY"
       - name: Scorecard (mock replies until the dev agent exists)

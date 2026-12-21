@@ -1,0 +1,77 @@
+# Procurement Q&A (Copilot Studio): setup
+
+The Copilot Studio twin of Procurement Q&A (Azure). Same data, same personas, same evals. The difference is the
+platform (low-code designer, Claude Sonnet 4.6) and one extra capability: Copilot Studio's SharePoint knowledge
+search across all documents.
+
+```
+Teams ──> Copilot Studio agent (Claude Sonnet 4.6, standard harness)
+            ├─ MCP tools ──> custom connector (Entra ID, on-behalf-of) ──> MCP server (Azure Functions)
+            │                                                             ├─ Azure SQL as the user (row-level security)
+            │                                                             └─ SharePoint via Graph as the user (Sites.Selected)
+            └─ SharePoint knowledge (Copilot Studio native, as the user)
+```
+
+The MCP server ([endpoints/p2p-mcp](../../endpoints/p2p-mcp)) runs the exact tool code the Azure agent uses, so
+both agents read data the same way. Permissions stay in the data layer: SQL row-level security and SharePoint
+permissions decide what each person sees, whichever agent asks.
+
+Files here:
+- `instructions.md`: paste into the agent's Instructions. A unit test keeps it in step with the Azure agent's.
+- `connector.swagger.yaml`: import as the custom connector.
+
+## One-time setup (dev)
+
+Labels in the Microsoft portals change often. If one differs, look for the nearest match and tell Claude.
+
+### 1. Azure (Joel approves each run)
+1. Merge the PR, then run **Infra P2P** for dev: what-if, then apply. It creates the MCP Function app, its storage
+   and the managed identity `id-p2p-tools-dev`. An apply resets the bot's app settings, so also re-run
+   **Deploy P2P bot** afterwards.
+2. In Azure Cloud Shell (Bash): `bash infra/p2p/register-tools-app.sh dev`
+   - It prints a **client secret once**. Keep that Cloud Shell tab open until step 3.3. Don't send it to Claude.
+   - Send Claude the three IDs it prints (not secrets). Claude fills in `endpoints/p2p-mcp/settings.json`.
+3. SharePoint read access for the tools app, same as the Azure agent: re-enable `p2p-setup` sign-in, then run
+   `./setup-sharepoint.ps1 -Environment dev -Tenant HillsLab -ClientId <p2p-setup id> -AgentAppId <TOOLS_APP_ID> -AgentName "p2p tools (dev)" -SkipUpload`,
+   then disable `p2p-setup` sign-in again.
+4. Run **Deploy P2P MCP server** for dev. The run summary shows the MCP URL.
+
+### 2. Allow the Claude models (once per tenant)
+- Microsoft 365 admin center: allow Anthropic as a model provider for Copilot.
+- Power Platform admin center: in the environment's Copilot settings, allow external models (Anthropic).
+
+### 3. Custom connector (make.powerapps.com, same environment as the agent)
+1. Custom connectors > New > **Import an OpenAPI file** > `connector.swagger.yaml`. On General, set Host to the
+   MCP URL's hostname (no https://, no /mcp).
+2. Security: **OAuth 2.0**, identity provider **Microsoft Entra ID**.
+   - Client ID: `CONNECTOR_APP_ID`. Client secret: the value from step 1.2.
+   - Tenant ID: your tenant. Resource URL: `api://TOOLS_APP_ID`. Scope: `api://TOOLS_APP_ID/access_as_user`
+   - **Enable on-behalf-of login: true**
+3. Create connector. Copy the **Redirect URL** from the Security tab, then in Cloud Shell:
+   `bash infra/p2p/register-tools-app.sh dev "<redirect URL>"`
+4. Test tab: New connection, sign in as yourself. Run the operation once; a 200 means the token reached the server.
+
+### 4. The agent (copilotstudio.microsoft.com)
+1. Create > New agent > skip the chat setup. Name: **Procurement Q&A (Copilot Studio)**.
+2. Model: **Claude Sonnet 4.6**. Instructions: paste `instructions.md`.
+3. Tools > Add a tool > **Model Context Protocol** > the Corvane Procurement Tools connector. Credentials:
+   **end user** (each person signs in as themselves), never the maker's connection.
+4. Knowledge > SharePoint > `https://hillslab.sharepoint.com/sites/corvane-procurement-dev`.
+5. Settings (Joel's agent rules: read-only, no files in or out):
+   - Generative AI: generative orchestration on; **web search off**; **use general knowledge off**.
+   - **File uploads off** (users can't attach files), and no file-creating tools.
+   - Security > Authentication: **Authenticate with Microsoft**.
+   - Content moderation: High.
+6. Publish. Channels > **Teams and Microsoft 365 Copilot**. Short name: **Procurement Q&A (CPS)**. Long name:
+   Procurement Q&A (Copilot Studio). Share with the five personas (or the group that holds them).
+
+### 5. Spike check (before the full evals)
+As yourself (SQL admin, sees no records by design) ask: "How much did we spend in 2026?" Expect "no records you
+have access to". Then, as Lena and as Tom, ask the eight persona-check questions Claude sends. Pass = same numbers
+as `infra/p2p/persona-check.py`, and Tom sees no purchasing records.
+
+## Guardrails
+- MCP server: kill switch `P2P_ENABLED=false`, 90-day dead-man switch, 200 tool calls per person per day.
+- Copilot Studio usage is included for users with a Microsoft 365 Copilot license. Credits apply otherwise.
+- Connector client secret: 90-day expiry. It is the only secret in this stack (the Azure side uses managed
+  identities with federated credentials). Rotate: re-run step 1.2 after deleting the old one, update the connector.

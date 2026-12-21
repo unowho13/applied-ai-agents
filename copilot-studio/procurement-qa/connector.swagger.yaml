@@ -1,0 +1,25 @@
+# Power Platform custom connector for the P2P MCP tools server (endpoints/p2p-mcp). Import in
+# make.powerapps.com > Custom connectors > New custom connector > Import an OpenAPI file.
+# Replace HOST with the MCP Function app's hostname (deploy-p2p-mcp.yml prints it in the run summary).
+# Security is set in the connector's Security tab (OAuth 2.0, Microsoft Entra ID, on-behalf-of): see SETUP.md.
+swagger: '2.0'
+info:
+  title: Corvane Procurement Tools (dev)
+  description: Read-only procure-to-pay tools for Corvane Industries. Every call runs as the signed-in person, so SQL row-level security and SharePoint permissions decide what they see.
+  version: 1.0.0
+host: HOST
+basePath: /
+schemes:
+  - https
+consumes: []
+produces: []
+paths:
+  /mcp:
+    post:
+      summary: Corvane procurement tools (MCP)
+      description: Purchase orders, invoices, payments, vendors, contracts, budgets, spend, FX rates and policy documents, read-only, as the signed-in user.
+      x-ms-agentic-protocol: mcp-streamable-1.0
+      operationId: InvokeProcurementTools
+      responses:
+        '200':
+          description: Success

@@ -1,0 +1,82 @@
+# Deploy the P2P MCP tools server (endpoints/p2p-mcp) to its Function app and set its app settings. Manual only:
+# Joel approves every run in the p2p-<env>-infra environment. Signs in with GitHub OIDC (no keys).
+# The server reuses the Azure bot's tools: tools.py, docs.py, sqlaccess.py, helpers.py and limits.py are copied
+# from endpoints/p2p-bot into the package here, so both agents always run the exact same tool code.
+name: Deploy P2P MCP server
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev]
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-p2p-mcp-${{ inputs.env }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: p2p-${{ inputs.env }}-infra
+    env:
+      ENV: ${{ inputs.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Assemble package (shared tools from the Azure bot)
+        run: cp endpoints/p2p-bot/{tools,docs,sqlaccess,helpers,limits}.py endpoints/p2p-mcp/
+      - name: Unit tests
+        run: |
+          python3 -m pip install --quiet "PyJWT[crypto]"
+          python3 -m unittest discover -s test -p 'test_p2p*.py' 2>&1 | tail -5
+      - name: Startup smoke test (real dependencies, nothing deployed yet)
+        run: |
+          python3 -m pip install --quiet -r endpoints/p2p-mcp/requirements.txt
+          python3 test/p2p_mcp_smoke.py
+      - name: Read settings
+        id: cfg
+        run: |
+          python3 - "$ENV" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          s = json.load(open("endpoints/p2p-mcp/settings.json"))[sys.argv[1]]
+          missing = [k for k, v in s.items() if not v]
+          if missing:
+              sys.exit(f"settings.json is missing: {', '.join(missing)} (fill them in after register-tools-app.sh)")
+          for k, v in s.items():
+              print(f"{k}={v}")
+          PY
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy to Azure Functions
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ steps.cfg.outputs.functionApp }}
+          package: endpoints/p2p-mcp
+          sku: flexconsumption
+          remote-build: true
+      - name: App settings
+        env:
+          C: ${{ toJSON(steps.cfg.outputs) }}
+        run: |
+          o() { echo "$C" | python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
+          az functionapp config appsettings set -g "$(o resourceGroup)" -n "$(o functionApp)" --output none --settings \
+            TENANT_ID="$(o tenantId)" TOOLS_APP_CLIENT_ID="$(o toolsAppClientId)" MI_CLIENT_ID="$(o toolsIdentityClientId)" \
+            SQL_SERVER="$(o sqlServer)" SQL_DATABASE="$(o sqlDatabase)" SHAREPOINT_SITE="$(o sharepointSite)" \
+            USAGE_BLOB_ENDPOINT="$(o usageBlobEndpoint)" DATA_AS_OF="$(o dataAsOf)" \
+            USER_DAILY_TOOL_CALLS="$(o userDailyToolCalls)" LAST_CHECKIN="$(date -u +%F)"
+          # Kill switch: P2P_ENABLED is never set here, so a redeploy can't silently turn a stopped server back on.
+          HOST=$(az functionapp show -g "$(o resourceGroup)" -n "$(o functionApp)" --query defaultHostName -o tsv)
+          echo "Deployed the MCP server to $(o functionApp) ($ENV). MCP URL: https://$HOST/mcp" >> "$GITHUB_STEP_SUMMARY"
