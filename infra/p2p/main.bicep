@@ -65,7 +65,6 @@ var roles = {
   keyVaultSecretsOfficer: 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7'
   monitoringMetricsPublisher: '3913510d-42f4-4e42-8a64-420c390055eb'
   websiteContributor: 'de139f84-1756-47ae-9be6-808fbbe84772'
-  storageBlobDataContributor: 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 }
 var deploymentContainerName = 'app-package-${functionAppName}'
 
@@ -429,12 +428,14 @@ resource mcpHostStorage 'Microsoft.Authorization/roleAssignments@2022-04-01' = i
   }
 }
 
-// Usage counters only (per-person daily cap), scoped to that one container.
+// Usage counters only (per-person daily cap), scoped to that one container. Blob Data Owner because the deploy
+// identity may only grant the roles its RBAC Administrator condition allows (see README); at container scope it
+// can't reach anything else.
 resource toolsUsage 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployMcp) {
   scope: mcpUsageContainer
-  name: guid(mcpUsageContainer.id, toolsIdentity.id, roles.storageBlobDataContributor)
+  name: guid(mcpUsageContainer.id, toolsIdentity.id, roles.storageBlobDataOwner)
   properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.storageBlobDataContributor)
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.storageBlobDataOwner)
     principalId: toolsIdentity!.properties.principalId
     principalType: 'ServicePrincipal'
   }
