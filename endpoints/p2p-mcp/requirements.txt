@@ -1,0 +1,7 @@
+azure-functions
+azure-identity
+azure-storage-blob
+msal
+PyJWT[crypto]
+mssql-python~=1.19
+pypdf~=7.4

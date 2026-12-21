@@ -1,0 +1,15 @@
+{
+  "dev": {
+    "resourceGroup": "rg-p2p-dev",
+    "functionApp": "func-p2p-mcp-dev-eus2-001",
+    "tenantId": "f4c839d0-e208-436f-af11-04c5312a1a7c",
+    "toolsAppClientId": "",
+    "toolsIdentityClientId": "",
+    "sqlServer": "sql-p2p-dev-cus-1187.database.windows.net",
+    "sqlDatabase": "sqldb-p2p-dev",
+    "usageBlobEndpoint": "https://stp2pmcpdev1187.blob.core.windows.net",
+    "dataAsOf": "2026-11-30",
+    "userDailyToolCalls": "200",
+    "sharepointSite": "hillslab.sharepoint.com:/sites/corvane-procurement-dev"
+  }
+}

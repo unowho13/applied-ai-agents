@@ -13,6 +13,7 @@ param tags = {
 
 // Globally unique names carry the 1187 suffix used for prod in the agents stack.
 param storageName = 'stp2pprod1187'
+param mcpStorageName = 'stp2pmcpprod1187'
 param keyVaultName = 'kv-p2p-prod-1187'
 param sqlServerName = 'sql-p2p-prod-cus-1187'
 
@@ -26,3 +27,4 @@ param adminObjectId = ''
 param adminLogin = ''
 param deployPrincipalId = ''
 param budgetEmails = []
+param deployMcp = false  // dev only for now (Joel 2026-12-18: P2P agents stay dev-only)

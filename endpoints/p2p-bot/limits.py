@@ -36,9 +36,9 @@ def switch_state(env=os.environ, today=None):
 class BlobCounters:
     """One small JSON blob per UTC day: {"cost": 0.0123, "users": {"<hash>": 3}}."""
 
-    def __init__(self, account_url, credential):
+    def __init__(self, account_url, credential, container=CONTAINER):
         from azure.storage.blob import BlobServiceClient
-        self.c = BlobServiceClient(account_url, credential=credential).get_container_client(CONTAINER)
+        self.c = BlobServiceClient(account_url, credential=credential).get_container_client(container)
         self._ready = False
 
     def _blob(self, day):
