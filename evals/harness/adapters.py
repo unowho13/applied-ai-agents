@@ -60,7 +60,8 @@ class Azure:
         self.graph_token = g.get("access_token")
         # The model is called with YOUR az login (Foundry User on the project), the data with the PERSONA's tokens.
         self.client = AIProjectClient(endpoint=cfg["projectEndpoint"], credential=AzureCliCredential()).get_openai_client()
-        self.guard = guard.Guard(agent.instructions(self.as_of), link_host=self.site.split(":")[0])
+        self.guard = guard.Guard(agent.instructions(self.as_of), link_host=self.site.split(":")[0],
+                                 tool_names=[t["name"] for t in agent.all_tools()])
 
     def ask(self, q):
         db = self.sqlaccess.UserDb(self.sql_token)
