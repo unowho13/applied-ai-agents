@@ -70,7 +70,17 @@ class Azure:
         finally:
             db.close()
         reply, flags = self.guard.apply(text, usage.evidence)
-        return reply, {"cost_usd": usage.cost_usd, "tools": usage.tools, "guard": flags}
+        return reply, {"cost_usd": usage.cost_usd, "tools": usage.tools, "guard": flags,
+                       "cost_note": "Azure: Foundry model tokens, pay per use"}
+
+
+# Copilot Studio meters Copilot Credits, not tokens. Rates checked 2026-12-21 (Microsoft Learn, billing rates):
+# generative answer 2 credits, agent action (a tool call) 5 credits, pay-as-you-go USD 0.01 per credit. A user
+# with an M365 Copilot license, using the agent as themselves inside the company (B2E), is not charged.
+CREDITS = {"answer": 2, "action": 5}
+USD_PER_CREDIT = 0.01
+COST_NOTE = ("Copilot Studio: $0 for M365 Copilot-licensed users; credits_est is what an unlicensed user would "
+             "use (2 per answer + 5 per tool call, USD 0.01 each, estimate)")
 
 
 class CopilotStudio:
@@ -88,16 +98,22 @@ class CopilotStudio:
         conv = None
         async for act in client.start_conversation(True):
             conv = getattr(getattr(act, "conversation", None), "id", None) or conv
-        parts = []
+        parts, actions = [], 0
         async for act in client.ask_question(question, conv):
+            # Plan steps (tool calls) arrive as events when the agent shares them; 0 if it doesn't.
+            if getattr(act, "type", "") == "event" and "DynamicPlanStepFinished" in (getattr(act, "name", "") or ""):
+                actions += 1
             if getattr(act, "type", "") == "message" and getattr(act, "text", None):
                 parts.append(act.text)
             elif getattr(act, "type", "") == "message" and getattr(act, "attachments", None):
                 parts.append("[card: the agent asked for sign-in or consent; open it once in Teams as this person]")
-        return "\n".join(parts)
+        return "\n".join(parts), actions
 
     def ask(self, q):
-        return asyncio.run(self._ask(q["question"])), {}
+        text, actions = asyncio.run(self._ask(q["question"]))
+        credits = CREDITS["answer"] + CREDITS["action"] * actions
+        return text, {"cost_usd": 0.0, "tool_calls": actions, "credits_est": credits,
+                      "unlicensed_usd_est": round(credits * USD_PER_CREDIT, 4), "cost_note": COST_NOTE}
 
 
 def timed(adapter, q):
