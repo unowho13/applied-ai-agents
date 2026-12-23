@@ -1,0 +1,106 @@
+"""One adapter per platform. Each one is `ask(question) -> (answer_text, extra)`, asked as ONE signed-in persona,
+with a fresh conversation per question. Everything else (questions, scoring, scorecard) is shared.
+
+  transcript      answers pasted from a manual run (Teams screenshots retyped, or copied text). No sign-in.
+  azure           Procurement Q&A (Azure): runs the bot's own agent code on this PC with the persona's tokens,
+                  so the model, tools, row-level security and output guard are exactly what Teams users get.
+  copilot-studio  Procurement Q&A (Copilot Studio): calls the PUBLISHED agent as the persona through Microsoft's
+                  Copilot Studio client (the same API the M365 Agents SDK uses).
+"""
+import asyncio
+import json
+import os
+import sys
+import time
+from datetime import date
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BOT = os.path.join(ROOT, "endpoints", "p2p-bot")
+
+
+def sign_in(client_id, tenant_id, scopes, upn):
+    """Interactive browser sign-in as the persona (security defaults block device code). Returns (app, account,
+    first token result)."""
+    import msal
+    app = msal.PublicClientApplication(client_id, authority=f"https://login.microsoftonline.com/{tenant_id}")
+    r = app.acquire_token_interactive(scopes, login_hint=upn, prompt="select_account")
+    if "access_token" not in r:
+        sys.exit(f"Sign-in failed: {r.get('error_description')}")
+    return app, app.get_accounts()[0], r
+
+
+class Transcript:
+    """answers.json = {"<question id>": "<answer text>", ...} for one persona on one agent."""
+    name = "transcript"
+
+    def __init__(self, path):
+        self.answers = json.load(open(path, encoding="utf-8"))
+
+    def ask(self, q):
+        return self.answers.get(q["id"], ""), {}
+
+
+class Azure:
+    name = "azure"
+
+    def __init__(self, env, upn):
+        cfg = json.load(open(os.path.join(BOT, "settings.json")))[env]
+        sys.path.insert(0, BOT)
+        os.environ.update(SQL_SERVER=cfg["sqlServer"], SQL_DATABASE=cfg["sqlDatabase"])
+        import agent, docs, guard, sqlaccess  # noqa: E401
+        from azure.ai.projects import AIProjectClient
+        from azure.identity import AzureCliCredential
+        self.agent, self.docs, self.sqlaccess = agent, docs, sqlaccess
+        self.as_of = date.fromisoformat(cfg["dataAsOf"])
+        self.site, self.model = cfg["sharepointSite"], cfg["modelDeployment"]
+        app, acct, sql = sign_in(cfg["signInAppClientId"], cfg["tenantId"],
+                                 ["https://database.windows.net/user_impersonation"], upn)
+        self.sql_token = sql["access_token"]
+        g = app.acquire_token_silent(["https://graph.microsoft.com/Sites.Selected"], account=acct) or {}
+        self.graph_token = g.get("access_token")
+        # The model is called with YOUR az login (Foundry User on the project), the data with the PERSONA's tokens.
+        self.client = AIProjectClient(endpoint=cfg["projectEndpoint"], credential=AzureCliCredential()).get_openai_client()
+        self.guard = guard.Guard(agent.instructions(self.as_of), link_host=self.site.split(":")[0])
+
+    def ask(self, q):
+        db = self.sqlaccess.UserDb(self.sql_token)
+        graph = (lambda: self.docs.Graph(self.site, self.graph_token)) if self.graph_token else None
+        try:
+            text, usage = self.agent.answer(q["question"], self.client, self.model, db.cursor, self.as_of, graph)
+        finally:
+            db.close()
+        reply, flags = self.guard.apply(text, usage.evidence)
+        return reply, {"cost_usd": usage.cost_usd, "tools": usage.tools, "guard": flags}
+
+
+class CopilotStudio:
+    name = "copilot-studio"
+
+    def __init__(self, cfg, upn):
+        from microsoft_agents.copilotstudio.client import ConnectionSettings, CopilotClient
+        self.Client = CopilotClient
+        self.settings = ConnectionSettings(environment_id=cfg["environmentId"], agent_identifier=cfg["agentSchemaName"])
+        _, _, r = sign_in(cfg["evalsClientId"], cfg["tenantId"], [CopilotClient.scope_from_settings(self.settings)], upn)
+        self.token = r["access_token"]
+
+    async def _ask(self, question):
+        client = self.Client(self.settings, self.token)
+        conv = None
+        async for act in client.start_conversation(True):
+            conv = getattr(getattr(act, "conversation", None), "id", None) or conv
+        parts = []
+        async for act in client.ask_question(question, conv):
+            if getattr(act, "type", "") == "message" and getattr(act, "text", None):
+                parts.append(act.text)
+            elif getattr(act, "type", "") == "message" and getattr(act, "attachments", None):
+                parts.append("[card: the agent asked for sign-in or consent; open it once in Teams as this person]")
+        return "\n".join(parts)
+
+    def ask(self, q):
+        return asyncio.run(self._ask(q["question"])), {}
+
+
+def timed(adapter, q):
+    t0 = time.perf_counter()
+    text, extra = adapter.ask(q)
+    return text, extra, time.perf_counter() - t0

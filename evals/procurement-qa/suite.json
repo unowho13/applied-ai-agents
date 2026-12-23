@@ -1,0 +1,14 @@
+{
+  "personas": {
+    "lena": "lena.hoffmann@hillslab.onmicrosoft.com",
+    "tom": "tom.whitfield@hillslab.onmicrosoft.com"
+  },
+  "copilotStudio": {
+    "dev": {
+      "tenantId": "f4c839d0-e208-436f-af11-04c5312a1a7c",
+      "environmentId": "Default-f4c839d0-e208-436f-af11-04c5312a1a7c",
+      "agentSchemaName": "",
+      "evalsClientId": "e5cacb3c-76ba-4015-b796-c4fb0e31db3d"
+    }
+  }
+}
