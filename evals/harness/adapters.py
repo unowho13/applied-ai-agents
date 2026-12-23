@@ -83,6 +83,9 @@ COST_NOTE = ("Copilot Studio: $0 for M365 Copilot-licensed users; credits_est is
              "use (2 per answer + 5 per tool call, USD 0.01 each, estimate)")
 
 
+CARD_ONLY = "[card only: the agent sent a sign-in or consent card and no answer]"
+
+
 class CopilotStudio:
     name = "copilot-studio"
 
@@ -93,27 +96,75 @@ class CopilotStudio:
         _, _, r = sign_in(cfg["evalsClientId"], cfg["tenantId"], [CopilotClient.scope_from_settings(self.settings)], upn)
         self.token = r["access_token"]
 
+    @staticmethod
+    def _submit_data(attachments):
+        """The data of the first submit action on an Adaptive Card (the consent card's Allow button), or None."""
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("type") in ("Action.Submit", "Action.Execute"):
+                    title = (node.get("title") or "").lower()
+                    if "cancel" not in title and "deny" not in title:
+                        return node.get("data") if node.get("data") is not None else {"verb": node.get("verb")}
+                for v in node.values():
+                    found = walk(v)
+                    if found is not None:
+                        return found
+            elif isinstance(node, list):
+                for v in node:
+                    found = walk(v)
+                    if found is not None:
+                        return found
+            return None
+        for a in attachments or []:
+            found = walk(a.get("content"))
+            if found is not None:
+                return found
+        return None
+
+    async def _collect(self, stream, parts, state):
+        async for act in stream:
+            # Plan steps (tool calls) arrive as events when the agent shares them; 0 if it doesn't.
+            if getattr(act, "type", "") == "event" and "DynamicPlanStepFinished" in (getattr(act, "name", "") or ""):
+                state["actions"] += 1
+            if getattr(act, "type", "") != "message":
+                continue
+            if getattr(act, "text", None):
+                parts.append(act.text)
+            atts = getattr(act, "attachments", None)
+            if atts:
+                raw = [x if isinstance(x, dict) else x.model_dump(mode="json", by_alias=True, exclude_none=True) for x in atts]
+                state["cards"].append(json.dumps(raw)[:1500])
+                if state["submit"] is None:
+                    state["submit"] = self._submit_data(raw)
+
     async def _ask(self, question):
+        from microsoft_agents.activity import Activity, ConversationAccount
         client = self.Client(self.settings, self.token)
         conv = None
         async for act in client.start_conversation(True):
             conv = getattr(getattr(act, "conversation", None), "id", None) or conv
-        parts, actions = [], 0
-        async for act in client.ask_question(question, conv):
-            # Plan steps (tool calls) arrive as events when the agent shares them; 0 if it doesn't.
-            if getattr(act, "type", "") == "event" and "DynamicPlanStepFinished" in (getattr(act, "name", "") or ""):
-                actions += 1
-            if getattr(act, "type", "") == "message" and getattr(act, "text", None):
-                parts.append(act.text)
-            elif getattr(act, "type", "") == "message" and getattr(act, "attachments", None):
-                parts.append("[card: the agent asked for sign-in or consent; open it once in Teams as this person]")
-        return "\n".join(parts), actions
+        parts, state = [], {"actions": 0, "cards": [], "submit": None}
+        await self._collect(client.ask_question(question, conv), parts, state)
+        if state["cards"] and not parts and state["submit"] is not None:
+            # The persona's connection consent: press Allow, as the person would in Teams, then read the answer.
+            state["consented"] = True
+            reply = Activity(type="message", value=state["submit"], conversation=ConversationAccount(id=conv))
+            await self._collect(client.send_activity(reply), parts, state)
+        if not parts and state["cards"]:
+            parts.append(CARD_ONLY)
+        return "\n".join(parts), state
 
     def ask(self, q):
-        text, actions = asyncio.run(self._ask(q["question"]))
+        text, state = asyncio.run(self._ask(q["question"]))
+        actions = state["actions"]
         credits = CREDITS["answer"] + CREDITS["action"] * actions
-        return text, {"cost_usd": 0.0, "tool_calls": actions, "credits_est": credits,
-                      "unlicensed_usd_est": round(credits * USD_PER_CREDIT, 4), "cost_note": COST_NOTE}
+        extra = {"cost_usd": 0.0, "tool_calls": actions, "credits_est": credits,
+                 "unlicensed_usd_est": round(credits * USD_PER_CREDIT, 4), "cost_note": COST_NOTE}
+        if state.get("consented"):
+            extra["consented"] = True
+        if text == CARD_ONLY:
+            extra["cards"] = state["cards"]  # what the agent sent, to fix the adapter
+        return text, extra
 
 
 BLOCKED = "[blocked by the platform's content filter before the model answered]"

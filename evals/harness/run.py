@@ -39,6 +39,8 @@ def run(qs, persona, adapter, show=False):
         except Exception as e:  # one failing question must not lose the whole run
             text, extra, secs = adapters.error_answer(e), {"error": type(e).__name__}, None
         ok, reasons = score.score(q["expect"][persona], text)
+        if not text.strip() or text == adapters.CARD_ONLY:  # no real answer is never a pass, not even a leak check
+            ok, reasons = False, ["no answer" if not text.strip() else "no answer: sign-in or consent card only"]
         rows.append(dict(id=q["id"], category=q["category"], persona=persona, passed=ok, reasons=reasons,
                          seconds=None if adapter.name == "transcript" else secs, answer=text, **extra))
         print(f"  {'PASS' if ok else 'FAIL'}  {q['id']}" + (f"  ({'; '.join(reasons)})" if reasons else ""))
