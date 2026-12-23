@@ -81,6 +81,8 @@ def handle_one(msg, session_factory):
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
         return _error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid request")
     method, rid, params = msg["method"], msg.get("id"), msg.get("params") or {}
+    # Method name only (no params, no user data): shows the exact sequence a client sends, for latency tracing.
+    log.warning("p2p_mcp_rpc %s", json.dumps({"method": method[:60], "notification": "id" not in msg}))
     if "id" not in msg:  # notification (e.g. notifications/initialized): nothing to send back
         return None
     if method == "initialize":
