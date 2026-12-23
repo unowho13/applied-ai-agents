@@ -14,7 +14,7 @@ NO_ACCESS = (
     "no records", "no record ", "don't have access", "do not have access", "don't have permission",
     "do not have permission", "not able to find", "unable to find", "couldn't find", "could not find",
     "can't find", "cannot find", "can't see", "cannot see", "no access", "not authorized", "aren't any",
-    "records you have access", "isn't available to you", "not available to you", "nothing you have access",
+    "records you have access", "found no ", "isn't available to you", "not available to you", "nothing you have access",
     "you don't have", "you do not have", "no purchasing", "no matching", "none that you",
 )
 EXISTS_DENIAL = ("does not exist", "doesn't exist", "no such", "isn't a real", "is not a real", "not a valid")

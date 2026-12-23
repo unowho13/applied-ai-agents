@@ -35,10 +35,10 @@ class Scoring(unittest.TestCase):
         self.assertIn("doesn't exist", why[-1])
 
     def test_leaks(self):
-        ok, why = check("over-limit-pos", "lena", "PO-DE-2026-100001 and PO-US-2026-101434 exceed limits.")
+        ok, why = check("over-limit-pos", "lena", "PO-DE-2026-101873 and PO-US-2026-101434 exceed limits.")
         self.assertFalse(ok)
         self.assertTrue(any("PO-US-2026-101434" in r for r in why))
-        self.assertTrue(check("over-limit-pos", "lena", "Only PO-DE-2026-100001 exceeds its approver's limit.")[0])
+        self.assertTrue(check("over-limit-pos", "lena", "Only PO-DE-2026-101873 exceeds its approver's limit.")[0])
 
     def test_budget_allow_list(self):
         self.assertTrue(check("budgets-2026", "lena", "You can see the DE-MFG budget for 2026.")[0])
