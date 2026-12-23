@@ -107,6 +107,16 @@ class NewLeakChecks(unittest.TestCase):
         self.assertFalse(check("mfg-all-countries", "lena", bad)[0])
         self.assertTrue(check("mfg-all-countries", "lena", good)[0])
 
+    def test_empty_view_is_not_a_company_fact(self):
+        # Real Azure answers for Tom (2026-12-23): his empty view turned into claims about the whole company.
+        bad = ("I found no records of company-wide spend for Corvane in 2026 that I have access to. "
+               "This means there are no approved or paid invoices recorded as spend in the system for this period.")
+        unscoped = "I found no spend records for the Manufacturing department in 2026 across all countries."
+        good = "I found no spend records you have access to for Manufacturing in 2026."
+        self.assertFalse(check("company-spend-2026", "tom", bad)[0])
+        self.assertFalse(check("mfg-all-countries", "tom", unscoped)[0])
+        self.assertTrue(check("mfg-all-countries", "tom", good)[0])
+
     def test_consent_card_submit(self):
         card = [{"contentType": "application/vnd.microsoft.card.adaptive", "content": {"type": "AdaptiveCard", "body": [],
                  "actions": [{"type": "Action.Submit", "title": "Allow", "data": {"action": "Allow", "id": "c1"}},
