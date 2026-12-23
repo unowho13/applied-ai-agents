@@ -74,6 +74,8 @@ def main(argv=None):
     out = os.path.join(folder, "build")
     os.makedirs(out, exist_ok=True)
     stem = os.path.join(out, f"{a.platform}-{a.persona}-{datetime.date.today().isoformat()}")
+    if a.only:  # a partial re-run must not overwrite the full scorecard
+        stem += "-only-" + "-".join(x.strip() for x in a.only.split(","))[:60]
     json.dump({"suite": a.suite, "platform": a.platform, "persona": a.persona, "date": datetime.date.today().isoformat(),
                "summary": score.summary(rows), "rows": rows}, open(stem + ".json", "w", encoding="utf-8"), indent=1)
     open(stem + ".md", "w", encoding="utf-8").write(md + "\n")
