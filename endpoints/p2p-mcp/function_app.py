@@ -58,8 +58,11 @@ def _limits():
 
 
 def _json(status, body, headers=None):
-    return func.HttpResponse(json.dumps(body) if body is not None else "", status_code=status,
-                             mimetype="application/json", headers=headers or {})
+    if body is None:
+        # A notification's 202 carries no body and no Content-Type. Copilot Studio's MCP client waited ~60 s after
+        # a 202 sent as an empty application/json reply (App Insights, 2026-12-23), as if expecting a body to read.
+        return func.HttpResponse(status_code=status, headers=headers or {})
+    return func.HttpResponse(json.dumps(body), status_code=status, mimetype="application/json", headers=headers or {})
 
 
 def session_factory(user_token, upn):
