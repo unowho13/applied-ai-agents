@@ -131,6 +131,8 @@ class CopilotStudio:
                 continue
             if getattr(act, "text", None):
                 parts.append(act.text)
+                if state.get("first_text_at") is None:
+                    state["first_text_at"] = time.perf_counter()
             atts = getattr(act, "attachments", None)
             if atts:
                 raw = [x if isinstance(x, dict) else x.model_dump(mode="json", by_alias=True, exclude_none=True) for x in atts]
@@ -144,13 +146,14 @@ class CopilotStudio:
         conv = None
         async for act in client.start_conversation(True):
             conv = getattr(getattr(act, "conversation", None), "id", None) or conv
-        parts, state = [], {"actions": 0, "cards": [], "submit": None}
+        parts, state = [], {"actions": 0, "cards": [], "submit": None, "t0": time.perf_counter()}
         await self._collect(client.ask_question(question, conv), parts, state)
         if state["cards"] and not parts and state["submit"] is not None:
             # The persona's connection consent: press Allow, as the person would in Teams, then read the answer.
             state["consented"] = True
             reply = Activity(type="message", value=state["submit"], conversation=ConversationAccount(id=conv))
             await self._collect(client.send_activity(reply), parts, state)
+        state["closed_at"] = time.perf_counter()
         if not parts and state["cards"]:
             parts.append(CARD_ONLY)
         return "\n".join(parts), state
@@ -163,6 +166,10 @@ class CopilotStudio:
                  "unlicensed_usd_est": round(credits * USD_PER_CREDIT, 4), "cost_note": COST_NOTE}
         if state.get("consented"):
             extra["consented"] = True
+        # When the answer text arrived vs when the platform closed the stream: tells model time from waiting.
+        if state.get("first_text_at"):
+            extra["first_text_seconds"] = round(state["first_text_at"] - state["t0"], 1)
+        extra["stream_closed_seconds"] = round(state["closed_at"] - state["t0"], 1)
         if text == CARD_ONLY:
             extra["cards"] = state["cards"]  # what the agent sent, to fix the adapter
         return text, extra

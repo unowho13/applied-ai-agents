@@ -83,6 +83,8 @@ def summary(rows):
         "passed": sum(r["passed"] for r in rows), "total": len(rows),
         "byCategory": {k: f"{v[0]}/{v[1]}" for k, v in sorted(cats.items())},
         "medianSeconds": round(secs[len(secs) // 2], 1) if secs else None,
+        "medianFirstTextSeconds": (lambda f: round(f[len(f) // 2], 1) if f else None)(
+            sorted(r["first_text_seconds"] for r in rows if r.get("first_text_seconds") is not None)),
         "costUsd": round(sum(costs), 4) if costs else None,
         "costPerAnswerUsd": round(sum(costs) / len(costs), 4) if costs else None,
         "creditsEst": sum(r["credits_est"] for r in rows if r.get("credits_est") is not None) or None,
@@ -97,6 +99,8 @@ def scorecard(rows):
             "By category: " + ", ".join(f"{k} {v}" for k, v in s["byCategory"].items())]
     if s["medianSeconds"] is not None:
         head.append(f"Median answer time: {s['medianSeconds']} s")
+    if s.get("medianFirstTextSeconds") is not None:
+        head.append(f"Median time to first answer text: {s['medianFirstTextSeconds']} s (answer arrived; median answer time above is when the stream closed)")
     if s["costUsd"] is not None:
         head.append(f"Model cost: {_money(s['costUsd'])} total, {_money(s['costPerAnswerUsd'])} per answer")
     if s["creditsEst"]:
