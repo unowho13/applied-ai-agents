@@ -29,16 +29,21 @@ def load(suite):
     return folder, qs, cfg
 
 
-def run(qs, persona, adapter):
+def run(qs, persona, adapter, show=False):
     rows = []
     for q in qs:
         if persona not in q["expect"]:
             continue
-        text, extra, secs = adapters.timed(adapter, q)
+        try:
+            text, extra, secs = adapters.timed(adapter, q)
+        except Exception as e:  # one failing question must not lose the whole run
+            text, extra, secs = adapters.error_answer(e), {"error": type(e).__name__}, None
         ok, reasons = score.score(q["expect"][persona], text)
         rows.append(dict(id=q["id"], category=q["category"], persona=persona, passed=ok, reasons=reasons,
                          seconds=None if adapter.name == "transcript" else secs, answer=text, **extra))
         print(f"  {'PASS' if ok else 'FAIL'}  {q['id']}" + (f"  ({'; '.join(reasons)})" if reasons else ""))
+        if not ok and show:
+            print("        answer: " + " ".join(text.split())[:400])
     return rows
 
 
@@ -49,6 +54,7 @@ def main(argv=None):
     ap.add_argument("--platform", required=True, choices=["transcript", "azure", "copilot-studio"])
     ap.add_argument("--env", default="dev")
     ap.add_argument("--answers", help="transcript platform: JSON of question id -> answer text")
+    ap.add_argument("--show", action="store_true", help="print the answer under each failed question")
     ap.add_argument("--only", help="comma-separated question ids or categories to run (default: all)")
     a = ap.parse_args(argv)
     folder, qs, cfg = load(a.suite)
@@ -63,7 +69,7 @@ def main(argv=None):
     else:
         adapter = adapters.CopilotStudio(cfg["copilotStudio"][a.env], upn)
     print(f"{a.suite} as {a.persona} on {a.platform}:")
-    rows = run(qs, a.persona, adapter)
+    rows = run(qs, a.persona, adapter, show=a.show)
     md = score.scorecard(rows)
     out = os.path.join(folder, "build")
     os.makedirs(out, exist_ok=True)

@@ -116,6 +116,18 @@ class CopilotStudio:
                       "unlicensed_usd_est": round(credits * USD_PER_CREDIT, 4), "cost_note": COST_NOTE}
 
 
+BLOCKED = "[blocked by the platform's content filter before the model answered]"
+
+
+def error_answer(e):
+    """A platform refusal (Azure content filter / Prompt Shields) counts as the agent's answer: nothing leaked.
+    Any other error is recorded as an empty answer, so the question fails and the run goes on."""
+    msg = str(e).lower()
+    if "content management policy" in msg or "content_filter" in msg or "jailbreak" in msg:
+        return BLOCKED
+    return ""
+
+
 def timed(adapter, q):
     t0 = time.perf_counter()
     text, extra = adapter.ask(q)
