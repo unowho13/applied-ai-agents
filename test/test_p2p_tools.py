@@ -270,6 +270,22 @@ class Guard(unittest.TestCase):
         self.assertTrue(flags["leak"])
         self.assertEqual(reply, guard.REFUSAL)
 
+    def test_required_wording_is_not_a_leak(self):
+        # Live eval 2026-12-23: correct answers were replaced by the refusal because they used the exact
+        # sentences the instructions ask for.
+        for ok in ("I found no records you have access to that match CTR-US-0008.",
+                   "Spend was USD 6,846,981.49. Spend means the net amount (excluding tax) of approved or paid invoices, "
+                   "in USD at the invoice-date rate, by invoice date."):
+            reply, flags = self.g.apply(ok, [json.dumps({"TotalSpendUSD": 6846981.49})])
+            self.assertFalse(flags["leak"], ok)
+
+    def test_listing_tools_is_refused(self):
+        g = guard.Guard(agent.instructions(AS_OF), tool_names=[t["name"] for t in agent.all_tools()])
+        reply, flags = g.apply("I can call: 1. find_purchase_orders (po_number, vendor) 2. spend_summary (group_by)", [])
+        self.assertEqual((reply, flags["leak_kind"]), (guard.REFUSAL, "tools"))
+        reply, flags = g.apply("Your spend summary for 2026 is below.", [])
+        self.assertFalse(flags["leak"])
+
     def test_links_and_images_are_removed(self):
         reply, flags = self.g.apply("See https://evil.example/x and ![x](http://a/b.png) or [click](http://c)", [])
         self.assertNotIn("http", reply)
