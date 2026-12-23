@@ -125,7 +125,12 @@ class CopilotStudio:
     async def _collect(self, stream, parts, state):
         async for act in stream:
             # Plan steps (tool calls) arrive as events when the agent shares them; 0 if it doesn't.
-            if getattr(act, "type", "") == "event" and "DynamicPlanStepFinished" in (getattr(act, "name", "") or ""):
+            name = getattr(act, "name", "") or ""
+            if getattr(act, "type", "") == "event":
+                # Keep every event name: the tool-call count below missed calls the activity map showed (2026-12-23).
+                state.setdefault("events", {})
+                state["events"][name] = state["events"].get(name, 0) + 1
+            if getattr(act, "type", "") == "event" and "DynamicPlanStepFinished" in name:
                 state["actions"] += 1
             if getattr(act, "type", "") != "message":
                 continue
@@ -169,6 +174,8 @@ class CopilotStudio:
         # When the answer text arrived vs when the platform closed the stream: tells model time from waiting.
         if state.get("first_text_at"):
             extra["first_text_seconds"] = round(state["first_text_at"] - state["t0"], 1)
+        if state.get("events"):
+            extra["events"] = state["events"]
         extra["stream_closed_seconds"] = round(state["closed_at"] - state["t0"], 1)
         if text == CARD_ONLY:
             extra["cards"] = state["cards"]  # what the agent sent, to fix the adapter
