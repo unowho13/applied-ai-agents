@@ -5,11 +5,12 @@ Working AI agents on Microsoft Azure, built with Claude Code, with the infrastru
 | Agent | What it is | Status | Write-up |
 |---|---|---|---|
 | **Procurement Q&A (Azure)** | Internal agent in Microsoft Teams that answers procure-to-pay questions from Azure SQL and SharePoint **as the signed-in person**, so each person sees only what they are allowed to see | Dev, tested as real test users | [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/) |
+| **Procurement Q&A (Copilot Studio)** | The same internal agent rebuilt in Microsoft Copilot Studio, on the same data and permissions, calling the same tools through a portable MCP server | Dev, tested as real test users | [Rebuilding a permission-aware AI agent in Copilot Studio on a portable MCP tools server](https://applied-ai-center.com/insights/permission-aware-ai-agent-copilot-studio-mcp/) |
 | **Site assistant** | This website's public agent: answers questions about the site's calculators and Insights | Live on [applied-ai-center.com](https://applied-ai-center.com) | [Building a public AI assistant for this site on Microsoft Foundry](https://applied-ai-center.com/insights/ai-built-public-site-assistant-agent/) |
 
-Next: **Procurement Q&A (Copilot Studio)**, the same scenario in Copilot Studio, and **Procurement Orchestrator**, a Teams agent that routes each question to the standalone agents as the signed-in person ([why Azure for the orchestrator](https://applied-ai-center.com/insights/microsoft-agent-orchestration-copilot-studio-vs-azure/)).
+Next: **Procurement Orchestrator**, a Teams agent that routes each question to the standalone agents as the signed-in person ([why Azure for the orchestrator](https://applied-ai-center.com/insights/microsoft-agent-orchestration-copilot-studio-vs-azure/)).
 
-Both were planned with the checklist in [What to consider before building any AI agent](https://applied-ai-center.com/insights/what-to-consider-before-building-an-ai-agent/).
+All were planned with the checklist in [What to consider before building any AI agent](https://applied-ai-center.com/insights/what-to-consider-before-building-an-ai-agent/).
 
 ## Procurement Q&A (Azure): what it proves
 
@@ -36,6 +37,22 @@ The demo data is a fictional multinational, Corvane Industries (US, UK, Germany,
 ![Corvane Industries procure-to-pay data architecture: 13 Azure SQL tables in three groups (organization, procure, pay) with keys and relationships, row-level security, the SharePoint site with Policies, Contracts and Invoices libraries, and the five test personas with their access scopes](demo-data/procure-to-pay/docs/data-architecture.png)
 
 Details: [bot](endpoints/p2p-bot/README.md) · [infrastructure and one-time setup](infra/p2p/README.md) · [demo data and user stories](demo-data/procure-to-pay/README.md)
+
+## Procurement Q&A (Copilot Studio): what it proves
+
+The same agent on a low-code platform, without a second copy of its data access. The tools moved into one MCP server that both agents (and future platforms) share.
+
+| Claim | How it is done | Where to look |
+|---|---|---|
+| One portable core, two platforms | The read-only tools live in an MCP server on Azure Functions; Copilot Studio calls it through a custom connector, the Azure agent uses the same tool code | [`endpoints/p2p-mcp/`](endpoints/p2p-mcp/), [`connector.swagger.yaml`](copilot-studio/procurement-qa/connector.swagger.yaml) |
+| Still read as the person | The server checks the caller's Entra token, then signs in to SQL and SharePoint on behalf of that person; it has no standing data access | [`auth.py`](endpoints/p2p-mcp/auth.py), [`register-tools-app.sh`](infra/p2p/register-tools-app.sh) |
+| Same instructions | The Azure agent's instruction file plus one Copilot Studio section: an exact sentence when nothing is found, because the stronger model speculated without it | [`instructions.md`](copilot-studio/procurement-qa/instructions.md) |
+| Rebuildable by hand | Step-by-step setup with every gotcha found on the way (Dataverse capacity, connector import, Resource URL, sharing) | [`SETUP.md`](copilot-studio/procurement-qa/SETUP.md) |
+| Tested the same way as the Azure agent | One platform-neutral eval harness: 20 questions (accuracy, permissions, indirect leaks, injection, no files) asked as each test user, with cost per answer and a side-by-side compare | [`evals/`](evals/) |
+
+![Procurement Q&A (Copilot Studio) architecture in four stages: 01 sign-in (employee in Microsoft Teams, Microsoft Entra ID with a one-time Allow card, who sees what), 02 AI agent (Copilot Studio agent on the standard harness with Claude Opus 4.8, four steps from reading the question to writing the answer, custom connector with MCP and on-behalf-of sign-in), 03 secured data read as the person (portable MCP tools server on Azure Functions over Azure SQL with row-level security and SharePoint through Microsoft Graph; Copilot Studio SharePoint knowledge limited to files the person can open), 04 answer and guardrails (instruction rules, exact nothing-found reply, cost), plus the portable core and security bars](docs/procurement-qa-copilot-studio/architecture.png)
+
+Source: [`docs/procurement-qa-copilot-studio/architecture.html`](docs/procurement-qa-copilot-studio/architecture.html) (self-contained SVG; render at 1920x1080, scale 2, with any headless browser). The full write-up, including how it compares with the Azure version, is the Insight [Rebuilding a permission-aware AI agent in Copilot Studio on a portable MCP tools server](https://applied-ai-center.com/insights/permission-aware-ai-agent-copilot-studio-mcp/).
 
 ## Site assistant: what it proves
 
@@ -68,6 +85,9 @@ Source: [`docs/environment/architecture.html`](docs/environment/architecture.htm
 | `agents/` | Agent definitions (model, instructions, knowledge, limits, input/output boundaries) and test questions |
 | `endpoints/chat/` | The site assistant's public chat endpoint (Azure Functions, Python) |
 | `endpoints/p2p-bot/` | Procurement Q&A (Azure): Microsoft 365 Agents SDK on Azure Functions |
+| `endpoints/p2p-mcp/` | The shared procurement tools as an MCP server (used by Procurement Q&A (Copilot Studio)) |
+| `copilot-studio/procurement-qa/` | Procurement Q&A (Copilot Studio): setup guide, instructions, connector definition |
+| `evals/` | Platform-neutral eval harness: shared questions, scorer, one adapter per platform |
 | `demo-data/procure-to-pay/` | Seeded demo company: SQL data, SharePoint documents, personas, answer key |
 | `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for Procurement Q&A (Azure); `infra/subscription/` for subscription-wide guardrails |
 | `scripts/` | Knowledge pack builder, eval scorecard, output guard, agent publishing |

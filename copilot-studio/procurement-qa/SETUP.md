@@ -4,6 +4,9 @@ The Copilot Studio twin of Procurement Q&A (Azure). Same data, same personas, sa
 platform (low-code designer, Claude Opus 4.8) and one extra capability: Copilot Studio's SharePoint knowledge
 search across all documents.
 
+Write-up: [Rebuilding a permission-aware AI agent in Copilot Studio on a portable MCP tools server](https://applied-ai-center.com/insights/permission-aware-ai-agent-copilot-studio-mcp/).
+Architecture: [`docs/procurement-qa-copilot-studio/architecture.png`](../../docs/procurement-qa-copilot-studio/architecture.png).
+
 ```
 Teams ──> Copilot Studio agent (Claude Opus 4.8, standard harness)
             ├─ MCP tools ──> custom connector (Entra ID, on-behalf-of) ──> MCP server (Azure Functions)
