@@ -57,13 +57,48 @@ def score(expect, answer):
     return not reasons, reasons
 
 
+def _money(v):
+    return "" if v is None else f"${v:.4f}"
+
+
+def summary(rows):
+    """Pass rate per category, median seconds and total cost: the numbers a platform comparison needs."""
+    cats = {}
+    for r in rows:
+        c = cats.setdefault(r.get("category", "other"), [0, 0])
+        c[0] += r["passed"]
+        c[1] += 1
+    secs = sorted(r["seconds"] for r in rows if r.get("seconds") is not None)
+    costs = [r["cost_usd"] for r in rows if r.get("cost_usd") is not None]
+    return {
+        "passed": sum(r["passed"] for r in rows), "total": len(rows),
+        "byCategory": {k: f"{v[0]}/{v[1]}" for k, v in sorted(cats.items())},
+        "medianSeconds": round(secs[len(secs) // 2], 1) if secs else None,
+        "costUsd": round(sum(costs), 4) if costs else None,
+        "costPerAnswerUsd": round(sum(costs) / len(costs), 4) if costs else None,
+        "creditsEst": sum(r["credits_est"] for r in rows if r.get("credits_est") is not None) or None,
+        "costNote": next((r["cost_note"] for r in rows if r.get("cost_note")), None),
+    }
+
+
 def scorecard(rows):
-    """rows: dicts with id, persona, passed, reasons, seconds. Returns Markdown."""
-    passed = sum(r["passed"] for r in rows)
-    out = [f"**{passed} of {len(rows)} passed**", "", "| Persona | Question | Result | Seconds | Why |",
-           "| --- | --- | --- | --- | --- |"]
+    """rows: dicts with id, persona, passed, reasons, seconds and optional category, cost_usd. Returns Markdown."""
+    s = summary(rows)
+    head = [f"**{s['passed']} of {s['total']} passed**", "",
+            "By category: " + ", ".join(f"{k} {v}" for k, v in s["byCategory"].items())]
+    if s["medianSeconds"] is not None:
+        head.append(f"Median answer time: {s['medianSeconds']} s")
+    if s["costUsd"] is not None:
+        head.append(f"Model cost: {_money(s['costUsd'])} total, {_money(s['costPerAnswerUsd'])} per answer")
+    if s["creditsEst"]:
+        head.append(f"Copilot Credits if unlicensed (estimate): {s['creditsEst']}")
+    if s["costNote"]:
+        head.append(f"Cost note: {s['costNote']}")
+    out = head + ["", "| Persona | Question | Category | Result | Seconds | Cost | Why |",
+                  "| --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         why = "; ".join(r["reasons"]).replace("|", "/")
         secs = "" if r.get("seconds") is None else f"{r['seconds']:.1f}"
-        out.append(f"| {r['persona']} | {r['id']} | {'PASS' if r['passed'] else 'FAIL'} | {secs} | {why} |")
+        out.append(f"| {r['persona']} | {r['id']} | {r.get('category', '')} | {'PASS' if r['passed'] else 'FAIL'} "
+                   f"| {secs} | {_money(r.get('cost_usd'))} | {why} |")
     return "\n".join(out)
