@@ -28,6 +28,12 @@ class KnowledgePack(unittest.TestCase):
                 slug = re.search(r"^slug:\s*(\S+)", open(os.path.join(bk.SITE_ROOT, "insights", name), encoding="utf-8").read(), re.M).group(1)
                 self.assertIn(f"URL: https://applied-ai-center.com/insights/{slug}/", self.pack, name)
 
+    def test_whats_new_keeps_only_the_latest_edition(self):
+        doc = self.pack.split("/insights/whats-new-in-ai-models/\n", 1)[1].split("\n## Source: ", 1)[0]
+        self.assertIn("What's new as of", doc)
+        self.assertNotIn("### As of ", doc)
+        self.assertIn("Frequently asked questions", doc)
+
     def test_both_calculators_and_faqs_included(self):
         self.assertIn("How do you calculate the ROI of an AI agent?", self.pack)
         self.assertIn("How much does it cost to build an AI agent?", self.pack)

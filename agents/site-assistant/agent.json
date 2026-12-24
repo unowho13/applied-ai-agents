@@ -97,7 +97,8 @@
       {
         "type": "insights",
         "dir": "insights",
-        "urlBase": "https://applied-ai-center.com/insights/"
+        "urlBase": "https://applied-ai-center.com/insights/",
+        "latestEditionOnly": ["whats-new-in-ai-models"]
       },
       {
         "type": "text",
