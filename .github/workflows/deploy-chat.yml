@@ -56,7 +56,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Unit tests
-        run: python3 -m unittest discover -s test -p 'test_*.py'
+        run: |
+          python3 -m pip install --quiet "PyJWT[crypto]"   # token checks in the P2P MCP server tests, same as agents.yml
+          python3 -m unittest discover -s test -p 'test_*.py'
       - name: Read settings from agent.json
         id: cfg
         run: |
