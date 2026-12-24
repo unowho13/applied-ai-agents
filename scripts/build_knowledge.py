@@ -60,7 +60,16 @@ def page_text(path):
     return clean_ws(html.unescape(s))
 
 
-def insight_docs(folder, url_base):
+def latest_edition_only(name, body):
+    """Drop a rolling post's older editions (its "What changed in earlier weeks?" section) and say where they are."""
+    out, n = re.subn(r"^## What changed in earlier weeks\?\n.*?(?=^## |\Z)",
+                     "Earlier weekly editions are on the page itself.\n\n", body, flags=re.S | re.M)
+    if not n and "\n### As of " in body:
+        raise SystemExit(f"{name}: older editions found, but not under the expected heading")
+    return out
+
+
+def insight_docs(folder, url_base, latest_only=()):
     docs = []
     for name in sorted(os.listdir(folder)):
         if not name.endswith(".md"):
@@ -71,7 +80,8 @@ def insight_docs(folder, url_base):
             raise SystemExit(f"{name}: missing front matter")
         meta = dict(l.split(":", 1) for l in m.group(1).split("\n") if ":" in l and not l.startswith((" ", "\t")))
         meta = {k.strip(): v.strip() for k, v in meta.items()}
-        body = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", m.group(2))          # no images
+        content = latest_edition_only(name, m.group(2)) if meta["slug"] in latest_only else m.group(2)
+        body = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", content)             # no images
         body = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", body)      # keep link targets as text
         docs.append({"title": "Insight: " + meta["title"], "url": url_base + meta["slug"] + "/",
                      "text": "TL;DR: " + meta.get("tldr", "") + "\n\n" + highlights_text(meta) + clean_ws(body)})
@@ -126,7 +136,7 @@ def collect(cfg):
         if t == "page":
             docs.append({"title": src["title"], "url": src["url"], "text": page_text(os.path.join(SITE_ROOT, src["path"]))})
         elif t == "insights":
-            docs.extend(insight_docs(os.path.join(SITE_ROOT, src["dir"]), src["urlBase"]))
+            docs.extend(insight_docs(os.path.join(SITE_ROOT, src["dir"]), src["urlBase"], src.get("latestEditionOnly", ())))
         elif t == "text":
             docs.append({"title": src["title"], "url": src["url"],
                          "text": clean_ws(open(os.path.join(SITE_ROOT, src["path"]), encoding="utf-8").read())})
