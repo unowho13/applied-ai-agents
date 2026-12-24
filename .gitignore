@@ -2,3 +2,7 @@ agents/*/build/
 site-src/
 __pycache__/
 demo-data/*/out/
+dist/
+.terraform/
+*.tfstate*
+*.tfplan

@@ -1,0 +1,299 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  One-time setup for the Site Q&A agent. Creates no servers and nothing with a fixed monthly cost: a cost guard that
+  refuses expensive services, an admins group, a keyless sign-in for GitHub, a small bucket for Terraform's state,
+  and a budget alert. Upload it once in CloudFormation; see infra/aws/README.md.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Where AWS sends budget alerts (stays in your AWS account, never in the repo)
+    AllowedPattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+"
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 5
+    Description: Alert when the month's AWS bill passes 50%, 100%, or is forecast to pass 100% of this
+  GitHubSubject:
+    Type: String
+    Default: "repo:unowho13@140517745/applied-ai-agents@1491139507:environment:aws-dev"
+    Description: The only GitHub repo and environment allowed to sign in
+
+Resources:
+  # Refuses the services that bill by the hour whether or not anyone uses them. Applies to the admins group and to
+  # GitHub, so a wrong click in the console is refused too. Lifting it is a deliberate act: detach it from the group.
+  CostGuard:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: CostGuard
+      Description: Refuses services with a fixed hourly or monthly cost
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: NoAlwaysOnSearchOrDatabases
+            Effect: Deny
+            Action:
+              - aoss:Create*
+              - es:Create*
+              - kendra:Create*
+              - rds:Create*
+              - rds:Restore*
+              - redshift:Create*
+              - redshift-serverless:Create*
+              - elasticache:Create*
+              - memorydb:Create*
+              - neptune-graph:Create*
+              - dax:Create*
+              - timestream:Create*
+              - cassandra:Create*
+            Resource: "*"
+          - Sid: NoAlwaysOnCompute
+            Effect: Deny
+            Action:
+              - ec2:RunInstances
+              - ec2:RequestSpot*
+              - ec2:CreateFleet
+              - ec2:AllocateHosts
+              - ec2:AllocateAddress
+              - ec2:CreateNatGateway
+              - ec2:CreateVpcEndpoint
+              - ec2:CreateTransitGateway
+              - ec2:CreateVpnConnection
+              - ec2:CreateClientVpnEndpoint
+              - ec2:PurchaseReservedInstancesOffering
+              - ec2:PurchaseHostReservation
+              - ec2:CreateCapacityReservation
+              - ecs:Create*
+              - ecs:RunTask
+              - eks:Create*
+              - apprunner:Create*
+              - elasticloadbalancing:Create*
+              - elasticbeanstalk:Create*
+              - elasticmapreduce:RunJobFlow
+              - emr-serverless:Create*
+              - lightsail:Create*
+              - batch:Create*
+              - sagemaker:Create*
+              - workspaces:Create*
+              - appstream:Create*
+              - lambda:PutProvisionedConcurrencyConfig
+            Resource: "*"
+          - Sid: NoCommitmentsOrFixedFees
+            Effect: Deny
+            Action:
+              - bedrock:CreateProvisionedModelThroughput
+              - bedrock:CreateMarketplaceModelEndpoint
+              - bedrock:CreateModelCustomizationJob
+              - bedrock:CreateCustomModelDeployment
+              - savingsplans:CreateSavingsPlan
+              - shield:CreateSubscription
+              - acm-pca:CreateCertificateAuthority
+              - cloudhsm:Create*
+              - ds:Create*
+              - network-firewall:Create*
+              - fsx:Create*
+              - kafka:Create*
+              - mq:Create*
+              - airflow:Create*
+              - dms:Create*
+              - transfer:CreateServer
+              - globalaccelerator:Create*
+              - qbusiness:Create*
+              - quicksight:Create*
+              - quicksight:Subscribe
+              - route53domains:RegisterDomain
+              - outposts:Create*
+            Resource: "*"
+
+  Admins:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: admins
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess"
+        - !Ref CostGuard
+
+  # The most any function role made by GitHub can ever do, whatever its own policy says.
+  FunctionBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: site-qa-function-boundary
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+              - dynamodb:GetItem
+              - dynamodb:UpdateItem
+              - ssm:GetParameter
+              - bedrock:InvokeModel
+              - bedrock:ApplyGuardrail
+              - bedrock:Retrieve
+              - bedrock:GetKnowledgeBase
+              - s3:GetObject
+              - s3:ListBucket
+              - s3vectors:GetIndex
+              - s3vectors:PutVectors
+              - s3vectors:GetVectors
+              - s3vectors:ListVectors
+              - s3vectors:DeleteVectors
+              - s3vectors:QueryVectors
+              - lambda:PutFunctionConcurrency
+            Resource: "*"
+
+  StateBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "site-qa-tfstate-${AWS::AccountId}"
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: old-versions, Status: Enabled, NoncurrentVersionExpiration: { NoncurrentDays: 90 } }
+
+  GitHubOidc:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: site-qa-github-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHubOidc }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      ManagedPolicyArns: [!Ref CostGuard]
+      Policies:
+        - PolicyName: deploy-site-qa
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: OwnBuckets
+                Effect: Allow
+                Action: s3:*
+                Resource: [!Sub "arn:${AWS::Partition}:s3:::site-qa-*"]
+              - Sid: OwnVectors
+                Effect: Allow
+                Action: s3vectors:*
+                Resource: !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/site-qa-*"
+              - Sid: OwnFunctions
+                Effect: Allow
+                Action: lambda:*
+                Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:site-qa-*"
+              - Sid: OwnTables
+                Effect: Allow
+                Action: dynamodb:*
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/site-qa-*"
+              - Sid: OwnLogs
+                Effect: Allow
+                Action: logs:*
+                Resource: !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/site-qa-*"
+              - Sid: OwnAlarms
+                Effect: Allow
+                Action: cloudwatch:*
+                Resource: !Sub "arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:site-qa-*"
+              - Sid: OwnTopics
+                Effect: Allow
+                Action: sns:*
+                Resource: !Sub "arn:${AWS::Partition}:sns:*:${AWS::AccountId}:site-qa-*"
+              - Sid: ReadOnlyLookups
+                Effect: Allow
+                Action:
+                  - logs:DescribeLogGroups
+                  - cloudwatch:DescribeAlarms
+                  - lambda:GetAccountSettings
+                  - servicequotas:GetServiceQuota
+                  - servicequotas:ListServiceQuotas
+                Resource: "*"
+              - Sid: Bedrock
+                Effect: Allow
+                Action:
+                  - bedrock:CreateKnowledgeBase
+                  - bedrock:UpdateKnowledgeBase
+                  - bedrock:DeleteKnowledgeBase
+                  - bedrock:GetKnowledgeBase
+                  - bedrock:ListKnowledgeBases
+                  - bedrock:CreateDataSource
+                  - bedrock:UpdateDataSource
+                  - bedrock:DeleteDataSource
+                  - bedrock:GetDataSource
+                  - bedrock:ListDataSources
+                  - bedrock:StartIngestionJob
+                  - bedrock:GetIngestionJob
+                  - bedrock:ListIngestionJobs
+                  - bedrock:Retrieve
+                  - bedrock:CreateGuardrail
+                  - bedrock:CreateGuardrailVersion
+                  - bedrock:UpdateGuardrail
+                  - bedrock:DeleteGuardrail
+                  - bedrock:GetGuardrail
+                  - bedrock:ListGuardrails
+                  - bedrock:ApplyGuardrail
+                  - bedrock:InvokeModel
+                  - bedrock:TagResource
+                  - bedrock:UntagResource
+                  - bedrock:ListTagsForResource
+                Resource: "*"
+              - Sid: OwnRolesOnlyInsideTheBoundary
+                Effect: Allow
+                Action: [iam:CreateRole, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:PutRolePermissionsBoundary]
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/site-qa-fn-*"
+                Condition:
+                  StringEquals: { iam:PermissionsBoundary: !Ref FunctionBoundary }
+              - Sid: ManageOwnRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:DeleteRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/site-qa-fn-*"
+              - Sid: PassOwnRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/site-qa-fn-*"
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: [lambda.amazonaws.com, bedrock.amazonaws.com]
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: monthly-total
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+        # Count real usage even while credits pay for it, so the alert shows what it would cost without them.
+        CostTypes: { IncludeCredit: false, IncludeRefund: false }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  DeployRoleArn:
+    Description: Goes into the GitHub environment aws-dev as the variable AWS_ROLE_ARN (an identifier, not a secret)
+    Value: !GetAtt DeployRole.Arn
