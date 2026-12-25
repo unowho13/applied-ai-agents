@@ -28,10 +28,52 @@
     "dimensions": 1024
   },
   "model": {
-    "dev": "global.openai.gpt-6-luna",
+    "dev": "global.amazon.nova-2-lite-v1:0",
     "prod": null,
-    "_note": "Nova 2 Lite scored 74 and 75 of 82 (2026-12-24 and 25): it does its own math on calculator questions. Next in line, cheapest first: GPT-6 Luna, then GPT-6.1 Terra. AWS doesn't offer Claude Haiku 5.5 to this account (access check, 2026-12-24).",
+    "_note": "Nova 2 Lite scored 74 and 75 of 82 (2026-12-24): it does its own math on calculator questions. It stays the dev model until another one passes. This AWS account refuses Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra (2026-12-25); it allows Nova Pro, Ergo 1.0 and gpt-oss-120b.",
     "candidates": [
+      {
+        "deployment": "openai.gpt-oss-120b-1:0",
+        "outputMode": "schema",
+        "maxOutputTokens": 2000,
+        "_maxOutputTokens": "Includes the model's reasoning, which is billed as output.",
+        "requestFields": {
+          "reasoning_effort": "low"
+        },
+        "prices": {
+          "name": "gpt-oss-120b",
+          "pin": 0.15,
+          "pout": 0.6,
+          "cacheFactor": 1,
+          "source": "LiteLLM price list 2026-12-21 (not in the calculator)"
+        }
+      },
+      {
+        "deployment": "us.amazon.nova-pro-v1:0",
+        "outputMode": "tool",
+        "prices": {
+          "name": "Amazon Nova Pro",
+          "pin": 0.8,
+          "pout": 3.2,
+          "cacheFactor": 1,
+          "source": "site/pricing.json 2026-12-21"
+        },
+        "priceId": "novapro"
+      },
+      {
+        "deployment": "global.amazon.ergo-1.0",
+        "outputMode": "schema",
+        "maxOutputTokens": 8192,
+        "_maxOutputTokens": "Includes the model's reasoning, which is billed as output.",
+        "prices": {
+          "name": "Amazon Ergo 1.0",
+          "pin": 1,
+          "pout": 3,
+          "cacheFactor": 1,
+          "source": "site/pricing.json 2026-12-21"
+        },
+        "priceId": "ergo1"
+      },
       {
         "deployment": "global.openai.gpt-6-luna",
         "outputMode": "schema",
