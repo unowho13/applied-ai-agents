@@ -306,7 +306,7 @@ class NoAlwaysOnServices(unittest.TestCase):
         self.assertNotIn("provisioned_concurrent", tf)
 
     def test_cost_guard_refuses_the_traps(self):
-        guard = open(os.path.join(ROOT, "infra", "aws", "bootstrap.yaml"), encoding="utf-8").read().split("  Admins:")[0]
+        guard = open(os.path.join(ROOT, "infra", "aws", "bootstrap.yaml"), encoding="utf-8").read().split("  FunctionBoundary:")[0]
         for action in ("aoss:Create*", "es:Create*", "kendra:Create*", "rds:Create*", "ec2:RunInstances",
                        "ec2:CreateNatGateway", "sagemaker:Create*", "bedrock:CreateProvisionedModelThroughput",
                        "shield:CreateSubscription", "savingsplans:CreateSavingsPlan"):

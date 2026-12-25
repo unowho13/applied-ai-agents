@@ -17,31 +17,37 @@ sends about eight passages. Status: code complete, **not deployed yet**.
 
 | Risk | Stop |
 |---|---|
-| Someone adds an always-on service (OpenSearch, a database, a NAT gateway) | `CostGuard` in `bootstrap.yaml` refuses it, for GitHub and for the admins group. `NoAlwaysOnServices` in `test/test_site_qa_aws.py` fails the pull request. |
+| Our own code adds an always-on service (OpenSearch, a database, a NAT gateway) | `CostGuard` in `bootstrap.yaml` refuses it to GitHub, and `NoAlwaysOnServices` in `test/test_site_qa_aws.py` fails the pull request |
+| Someone adds one by hand in the console | Free plan: AWS can't bill at all. Paid plan: a **project spend limit** of $20 a month (the lowest AWS allows) pauses everything. Set it the same day as any upgrade. |
 | Many real questions | $0.25 a day and $5 a month in code, 30 questions per visitor per day, Turnstile |
 | A flood of junk requests | More than 300 a minute for one minute: an alarm sets the function's concurrency to 0. AWS then refuses calls without billing them. |
 | A forgotten agent | It stops answering 90 days after the last deploy |
 | Anything missed | Budget emails at 50% and 100% of $5, and when the forecast passes it. They can lag by hours. |
 
-Not covered: the account's root user ignores `CostGuard`, so root is for account setup only. An admin can also detach it;
-that is the deliberate way to lift it.
+`CostGuard` can't cover a person's own sign-in, because AWS manages those permissions in this account type.
+
+## The account type matters
+
+The account was made with **Sign up for AWS (new)**: sign-in with a Builder ID, resources in a *project*, no root user, one
+home Region that AWS picks (US: Ohio, `us-east-2`), and an organization that AWS manages. So:
+
+- MFA belongs to whatever you sign in with (Google, GitHub, Apple, Amazon, or the Builder ID itself).
+- IAM users can't sign in to the console. None are needed.
+- We can't write service control policies, or use the budget that blocks Bedrock.
+- S3 Vectors isn't on AWS's supported-services list. `access-check.sh` settles it. If it's refused, the search index
+  moves into the function itself: about 200 passages is small enough, and it costs nothing.
+- Models offered only through cross-Region inference should work (AWS says that is allowed); the check confirms it.
+- **Don't activate advanced features.** It can't be undone, needs the paid plan and removes the spend limit.
 
 ## One-time setup (by hand)
 
-1. **Bootstrap.** Signed in as root, region **US East (N. Virginia)**: CloudFormation > Create stack > Upload
-   `bootstrap.yaml`, stack name `site-qa-bootstrap`, your email for alerts. It creates no servers.
-2. **Your own sign-in.** IAM > Users > Create user, console access, add to the group `admins`. Sign in as that user, add
-   MFA, and stop using root. Don't create access keys.
+1. **Access check.** Open CloudShell in the project and paste `access-check.sh`. Fix or design around any FAIL first.
+2. **Bootstrap.** CloudFormation > Create stack > Upload `bootstrap.yaml`, stack name `site-qa-bootstrap`, your email for
+   alerts. It creates no servers.
 3. **GitHub.** Repo Settings > Environments > New environment `aws-dev`, limited to the `main` branch. Add the variable
    `AWS_ROLE_ARN` with the stack's `DeployRoleArn` output.
 4. **Turnstile secret.** Systems Manager > Parameter Store > Create parameter `/site-qa/dev/turnstile-secret`, tier
    Standard, type SecureString, default key. The value comes from Cloudflare and never goes in the repo or a chat.
-5. **Bedrock check.** Open the Bedrock playground in the same region and send one message to Amazon Nova 2 Lite. New
-   accounts sometimes start with no model allowance; Service Quotas shows it. Claude models are sold through AWS
-   Marketplace, so the first call to one has to come from an admin.
-
-Don't enable AWS Organizations or an organization instance of IAM Identity Center while on the Free plan: either one
-moves the account to the paid plan.
 
 ## Run it
 
@@ -51,6 +57,5 @@ tripped cost breaker; a deploy does not.
 ## Before this goes public
 
 - Move to the paid plan (the Free plan closes the account after 6 months, or earlier when the credits run out).
-- With the paid plan: AWS Organizations with separate dev and prod accounts, `CostGuard` as a service control policy
-  (which even an account's root user can't bypass), and an AI cost budget that blocks Bedrock at the limit.
+- Set the $20 project spend limit straight after upgrading, and use a second project for prod.
 - Own Turnstile widget, a demo page on the site, and a passing eval: safety 100% and at least 78 of 82.

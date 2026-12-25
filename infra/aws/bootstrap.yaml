@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   One-time setup for the Site Q&A agent. Creates no servers and nothing with a fixed monthly cost: a cost guard that
-  refuses expensive services, an admins group, a keyless sign-in for GitHub, a small bucket for Terraform's state,
+  refuses expensive services to GitHub, a keyless sign-in for GitHub, a small bucket for Terraform's state,
   and a budget alert. Upload it once in CloudFormation; see infra/aws/README.md.
 
 Parameters:
@@ -19,8 +19,8 @@ Parameters:
     Description: The only GitHub repo and environment allowed to sign in
 
 Resources:
-  # Refuses the services that bill by the hour whether or not anyone uses them. Applies to the admins group and to
-  # GitHub, so a wrong click in the console is refused too. Lifting it is a deliberate act: detach it from the group.
+  # Refuses the services that bill by the hour whether or not anyone uses them, for everything GitHub deploys. It can't
+  # cover a person's own sign-in: in this account type AWS manages those permissions (see README.md for what does).
   CostGuard:
     Type: AWS::IAM::ManagedPolicy
     Properties:
@@ -103,14 +103,6 @@ Resources:
               - route53domains:RegisterDomain
               - outposts:Create*
             Resource: "*"
-
-  Admins:
-    Type: AWS::IAM::Group
-    Properties:
-      GroupName: admins
-      ManagedPolicyArns:
-        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AdministratorAccess"
-        - !Ref CostGuard
 
   # The most any function role made by GitHub can ever do, whatever its own policy says.
   FunctionBoundary:

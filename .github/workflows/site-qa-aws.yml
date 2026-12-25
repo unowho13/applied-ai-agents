@@ -70,7 +70,7 @@ jobs:
     env:
       ENV: dev
       ACTION: ${{ inputs.action }}
-      AWS_REGION: us-east-1
+      AWS_REGION: us-east-2  # the project's home Region; AWS assigns it and refuses others
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
