@@ -51,14 +51,15 @@ def system_prompt(template, pages, passages, message=""):
 def request(model, system, message, schema, max_tokens, guardrail=None):
     """Arguments for bedrock-runtime converse(). model: {"id", "outputMode", "requestFields"}.
     outputMode "schema" uses structured outputs; "tool" makes the model fill in one form with the same schema, for
-    models without structured outputs. That form is only the reply format: nothing is ever run."""
+    models without structured outputs. That form is only the reply format: nothing is ever run. "text" relies on the
+    instructions alone, for models that support neither."""
     content = [{"guardContent": {"text": {"text": message}}} if guardrail else {"text": message}]
     req = {"modelId": model["id"], "system": [{"text": system}], "messages": [{"role": "user", "content": content}],
            "inferenceConfig": {"maxTokens": max_tokens}}
     if model.get("outputMode") == "schema":
         req["outputConfig"] = {"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {
             "name": TOOL, "schema": json.dumps(schema)}}}}
-    else:
+    elif model.get("outputMode") != "text":
         req["toolConfig"] = {"tools": [{"toolSpec": {"name": TOOL, "description": "The reply shown to the visitor.",
                                                      "inputSchema": {"json": schema}}}],
                              "toolChoice": {"tool": {"name": TOOL}}}

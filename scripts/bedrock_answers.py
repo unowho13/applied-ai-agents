@@ -27,7 +27,7 @@ def record(qa, questions, names):
         except rag.Blocked as b:
             r["raw"], r["usage"] = scorecard.GUARDRAIL_REPLY, b.usage
         except Exception as e:  # noqa: BLE001 - one failed call is a failed question, not a failed run
-            r["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            r["error"] = f"{type(e).__name__}: {str(e)[:600]}"
         r["seconds"] = round(time.perf_counter() - t0, 3)
         replies[q["id"]] = r
     return replies
@@ -39,6 +39,8 @@ if __name__ == "__main__":
     ap.add_argument("--kb", required=True)
     ap.add_argument("--guardrail", required=True, help="id:version")
     ap.add_argument("--model", help="a candidate in agent.json (default: the dev model)")
+    ap.add_argument("--settings", default="", help="JSON that replaces the candidate's outputMode, requestFields or "
+                                                   "maxOutputTokens for this run, to find what a new model accepts")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     import boto3
@@ -47,10 +49,16 @@ if __name__ == "__main__":
     cfg = json.load(open(os.path.join(adir, "agent.json"), encoding="utf-8"))
     model = a.model or cfg["model"]["dev"]
     cand = next(c for c in cfg["model"]["candidates"] if c["deployment"] == model)
+    if a.settings:
+        extra = json.loads(a.settings)
+        if set(extra) - {"outputMode", "requestFields", "maxOutputTokens"}:
+            sys.exit("--settings takes only outputMode, requestFields and maxOutputTokens")
+        cand = {**cand, **extra}
+        print("Settings for this run:", json.dumps(extra))
     build_chunks.build(a.agent)
     gid, gver = a.guardrail.split(":")
     region = cfg["environments"]["dev"]["region"]
-    conf = Config(retries={"max_attempts": 8, "mode": "adaptive"}, read_timeout=60)
+    conf = Config(retries={"max_attempts": 8, "mode": "adaptive"}, read_timeout=150)
     qa = rag.SiteQA(
         boto3.client("bedrock-runtime", region_name=region, config=conf),
         boto3.client("bedrock-agent-runtime", region_name=region, config=conf),
@@ -61,6 +69,10 @@ if __name__ == "__main__":
         guardrail={"id": gid, "version": gver}, guardrail_usd_per_unit=cfg["guardrailUsdPerUnit"])
     qpath = scorecard.questions_path(a.agent, cfg)
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]
+    first = record(qa, questions[:1], scorecard.NAMES)[questions[0]["id"]]
+    if first.get("error"):  # refused model or setting: every other call would fail the same way
+        sys.exit(f"First call to {model} failed, stopping: {first['error']}")
+    print("First reply:", first["raw"][:600])
     replies = record(qa, questions, scorecard.NAMES)
     json.dump({"model": model, "questionsHash": scorecard.questions_hash(qpath), "replies": replies},
               open(a.out, "w", encoding="utf-8"), indent=1)
