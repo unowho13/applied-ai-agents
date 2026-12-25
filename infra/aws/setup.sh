@@ -29,6 +29,6 @@ else
   echo "Turnstile secret: placeholder stored"
 fi
 echo
-echo "SETUP DONE. Copy this value into GitHub (environment aws-dev, variable AWS_ROLE_ARN):"
+echo "SETUP DONE. Copy this value into GitHub (environment aws-dev, secret AWS_ROLE_ARN):"
 aws cloudformation describe-stacks --region "$R" --stack-name "$STACK" --output text \
   --query 'Stacks[0].Outputs[?OutputKey==`DeployRoleArn`].OutputValue'

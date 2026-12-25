@@ -44,8 +44,8 @@ home Region that AWS picks (US: Ohio, `us-east-2`), and an organization that AWS
    Haiku 5.5, which AWS doesn't offer to this account yet. Amazon's Nova models work.
 2. **Setup.** In CloudShell, run `setup.sh`. It creates the `bootstrap.yaml` stack (no servers) and a placeholder for the
    Turnstile secret, which keeps the endpoint closed to visitors until a real one is stored.
-3. **GitHub.** Repo Settings > Environments > New environment `aws-dev`, limited to the `main` branch. Add the variable
-   `AWS_ROLE_ARN` with the value `setup.sh` prints.
+3. **GitHub.** Repo Settings > Environments > New environment `aws-dev`, limited to the `main` branch. Add the secret
+   `AWS_ROLE_ARN` with the value `setup.sh` prints. It is no password, but the repo's logs are public and it holds the account number.
 4. **Before a web page uses it:** store the real Turnstile secret in Parameter Store, `/site-qa/dev/turnstile-secret`. It
    comes from Cloudflare and never goes in the repo or a chat.
 

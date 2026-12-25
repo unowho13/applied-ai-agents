@@ -287,5 +287,5 @@ Resources:
 
 Outputs:
   DeployRoleArn:
-    Description: Goes into the GitHub environment aws-dev as the variable AWS_ROLE_ARN (an identifier, not a secret)
+    Description: Goes into the GitHub environment aws-dev as the secret AWS_ROLE_ARN (keeps the account number out of public logs)
     Value: !GetAtt DeployRole.Arn

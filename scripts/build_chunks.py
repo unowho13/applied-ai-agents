@@ -5,7 +5,7 @@ it writes one small text file per section. Bedrock Knowledge Bases indexes each 
 so what the model sees is decided here, in tested code, not by a default splitter.
 
     agents/<agent>/build/passages/*.txt  one passage each: source title, URL, section, text
-    agents/<agent>/build/pages.md        list of every page and its URL (goes into every prompt, small)
+    agents/<agent>/build/pages.md        what the site is, and every page with its URL (goes into every prompt, small)
     agents/<agent>/build/knowledge.md    the full pack (used only to check dollar figures)
 
 Run: python3 scripts/build_chunks.py site-qa-aws [--summary]
@@ -123,6 +123,10 @@ def build(agent, out_dir=None):
         with open(os.path.join(pdir, p["name"] + ".txt"), "w", encoding="utf-8") as f:
             f.write(p["text"])
     pages = "\n".join(f"- {t}: {u}" for t, u in dict.fromkeys((d["title"], d["url"]) for d in docs))
+    # What the site is and who runs it, from llms.txt's summary line. "Who built this?" is too short to search well.
+    about = next((m.group(1) for d in docs if d["url"].endswith("/llms.txt")
+                  and (m := re.search(r"^> (.+)$", d["text"], re.M))), "")
+    pages = f"About the site: {about}\n{pages}" if about else pages
     with open(os.path.join(out, "pages.md"), "w", encoding="utf-8") as f:
         f.write(pages + "\n")
     with open(os.path.join(out, "knowledge.md"), "w", encoding="utf-8") as f:

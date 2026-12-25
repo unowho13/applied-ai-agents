@@ -83,10 +83,11 @@ jobs:
           python-version: "3.13"
       - name: Sign in to AWS (OIDC, no secret)
         env:
-          ROLE: ${{ vars.AWS_ROLE_ARN }}
+          ROLE: ${{ secrets.AWS_ROLE_ARN || vars.AWS_ROLE_ARN }}  # a secret keeps the account number out of public logs
         run: |
           set -euo pipefail
           [ -n "$ROLE" ] || { echo "::error::Set AWS_ROLE_ARN in the aws-dev environment (infra/aws/README.md)"; exit 1; }
+          echo "::add-mask::$(cut -d: -f5 <<< "$ROLE")"  # account number, also inside bucket names and ARNs
           TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           echo "::add-mask::$TOKEN"
@@ -199,6 +200,15 @@ jobs:
           pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
           python3 scripts/scorecard.py site-qa-aws --backend recorded --answers replies.json --judge --gate \
             --out scorecard.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Print every reply (for review in the log)
+        if: always()
+        run: |
+          [ -f scorecard.json ] || exit 0
+          python3 - <<'PY'
+          import json
+          for r in json.load(open("scorecard.json"))["results"]:
+              print(f"{r['id']} {'PASS' if r['pass'] else 'FAIL'} {'; '.join(r['fails'])} | {r.get('reply', '')[:1500]!r}")
+          PY
       - uses: actions/upload-artifact@v7
         if: always()
         with:
