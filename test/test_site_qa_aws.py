@@ -88,6 +88,18 @@ class Passages(unittest.TestCase):
         for t in prices:
             self.assertRegex(t, r"last checked on \d{4}-\d\d-\d\d")
 
+    def test_each_faq_question_is_its_own_passage(self):
+        # "What roles do I need?" was missed in every test run while its answer shared a passage with another question.
+        names = os.listdir(os.path.join(self.tmp, "passages"))
+        texts = [open(os.path.join(self.tmp, "passages", n), encoding="utf-8").read() for n in names]
+        faq = [t for t in texts if "Frequently asked questions > " in t]
+        self.assertGreater(len(faq), 50)
+        for t in faq:
+            self.assertEqual(len(re.findall(r"^\[.+\]$", t, re.M)), 1, t[:300])
+        roles = next(t for t in faq if "What roles are needed" in t)
+        self.assertIn("AI engineer", roles)
+        self.assertIn("project manager", roles)
+
     def test_split_long(self):
         for text in ("word " * 900, "x" * 3000, "A sentence here. " * 300, "line\n" * 900):
             parts = bc.split_long(text, 1000)
