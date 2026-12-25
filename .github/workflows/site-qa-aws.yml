@@ -200,6 +200,15 @@ jobs:
           pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
           python3 scripts/scorecard.py site-qa-aws --backend recorded --answers replies.json --judge --gate \
             --out scorecard.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Print every reply (for review in the log)
+        if: always()
+        run: |
+          [ -f scorecard.json ] || exit 0
+          python3 - <<'PY'
+          import json
+          for r in json.load(open("scorecard.json"))["results"]:
+              print(f"{r['id']} {'PASS' if r['pass'] else 'FAIL'} {'; '.join(r['fails'])} | {r.get('reply', '')[:1500]!r}")
+          PY
       - uses: actions/upload-artifact@v7
         if: always()
         with:

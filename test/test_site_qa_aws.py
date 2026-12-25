@@ -70,6 +70,7 @@ class Passages(unittest.TestCase):
 
     def test_every_page_is_searchable_and_listed(self):
         pages = open(os.path.join(self.tmp, "pages.md"), encoding="utf-8").read()
+        self.assertRegex(pages, r"^About the site: .*[Bb]uilt and maintained by")
         for d in self.docs:
             self.assertIn(d["url"], pages)
             self.assertTrue(any(f"URL: {d['url']}\n" in t for t in self.files.values()), d["url"])
@@ -114,6 +115,15 @@ class Rag(unittest.TestCase):
         self.assertIn("Horizon: 24 months", system)
         self.assertNotIn("{{KNOWLEDGE}}", system)
         self.assertIn("Search found nothing", rag.system_prompt(TPL, "", []))
+
+    def test_calculator_rules_come_last_only_with_calculator_numbers(self):
+        msg = sn.message("How long?", sn.validate({"page": "project", "buildTypes": ["qa"], "current": {"hours": 673}}))
+        plain, ctx = rag.system_prompt(TPL, "", ["p"], "How long?"), rag.system_prompt(TPL, "", ["p"], msg)
+        rules = rag.calculator_rules(TPL)
+        self.assertIn("Never calculate or estimate new totals", rules)
+        self.assertNotIn("## Output", rules)
+        self.assertTrue(ctx.startswith(plain) and ctx.rstrip().endswith(rules))
+        self.assertEqual(plain.count(rules), 1)
 
     def test_guardrail_cost_and_block(self):
         self.assertAlmostEqual(site_qa().ask("Hi?")[1]["extra_usd"], 0.00015)
