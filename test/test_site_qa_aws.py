@@ -351,6 +351,25 @@ class NoAlwaysOnServices(unittest.TestCase):
                        "shield:CreateSubscription", "savingsplans:CreateSavingsPlan"):
             self.assertIn(f"- {action}\n", guard)
 
+    def test_dev_and_prod_sign_ins_are_kept_apart(self):
+        read = lambda f: open(os.path.join(ROOT, "infra", "aws", f), encoding="utf-8").read()
+        dev = read("bootstrap.yaml").split("  DeployRole:\n")[1].split("\n  Budget:")[0]
+        prod = read("prod-role.yaml")
+        self.assertIn("applied-ai-agents@1491139507:environment:aws-prod", prod)
+        self.assertNotIn("aws-dev", prod)
+        self.assertIn("policy/CostGuard", prod)
+        allow = lambda text: re.findall(r"\b[a-z0-9]+:[A-Z*][A-Za-z*]*", text.split("Policies:")[-1].split("KeepOutOf")[0])
+        self.assertEqual(allow(dev), allow(prod))
+        for text, other in ((dev, "prod"), (prod, "dev")):
+            denied = text.split("KeepOutOf", 1)[1]
+            for name in (f"function:site-qa-{other}-*", f"table/site-qa-{other}-*", f"role/site-qa-fn-{other}-*",
+                         f"/{other}.tfstate*", f"aws:ResourceTag/env: {other}"):
+                self.assertIn(name, denied)
+
+    def test_prod_answers_only_the_live_site(self):
+        self.assertEqual(CFG["environments"]["prod"]["allowedOrigins"], ["https://applied-ai-center.com"])
+        self.assertEqual(CFG["model"]["prod"], CFG["model"]["dev"])  # the model that passed the test
+
 
 if __name__ == "__main__":
     unittest.main()

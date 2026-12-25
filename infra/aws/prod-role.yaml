@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  GitHub's sign-in for the live (prod) Site Q&A agent. Same permissions as the dev role in bootstrap.yaml, but only for
+  prod's resources, and only from the GitHub environment aws-prod. Costs nothing. Needs the bootstrap stack first.
+
+Parameters:
+  GitHubSubject:
+    Type: String
+    Default: "repo:unowho13@140517745/applied-ai-agents@1491139507:environment:aws-prod"
+    Description: The only GitHub repo and environment allowed to sign in
+
+Resources:
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: site-qa-github-deploy-prod
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com" }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/CostGuard"]
+      Policies:
+        - PolicyName: deploy-site-qa
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: OwnBuckets
+                Effect: Allow
+                Action: s3:*
+                Resource: [!Sub "arn:${AWS::Partition}:s3:::site-qa-*"]
+              - Sid: OwnVectors
+                Effect: Allow
+                Action: s3vectors:*
+                Resource: !Sub "arn:${AWS::Partition}:s3vectors:*:${AWS::AccountId}:bucket/site-qa-*"
+              - Sid: OwnFunctions
+                Effect: Allow
+                Action: lambda:*
+                Resource: !Sub "arn:${AWS::Partition}:lambda:*:${AWS::AccountId}:function:site-qa-*"
+              - Sid: OwnTables
+                Effect: Allow
+                Action: dynamodb:*
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:*:${AWS::AccountId}:table/site-qa-*"
+              - Sid: OwnLogs
+                Effect: Allow
+                Action: logs:*
+                Resource: !Sub "arn:${AWS::Partition}:logs:*:${AWS::AccountId}:log-group:/aws/lambda/site-qa-*"
+              - Sid: OwnAlarms
+                Effect: Allow
+                Action: cloudwatch:*
+                Resource: !Sub "arn:${AWS::Partition}:cloudwatch:*:${AWS::AccountId}:alarm:site-qa-*"
+              - Sid: OwnTopics
+                Effect: Allow
+                Action: sns:*
+                Resource: !Sub "arn:${AWS::Partition}:sns:*:${AWS::AccountId}:site-qa-*"
+              - Sid: ReadOnlyLookups
+                Effect: Allow
+                Action:
+                  - logs:DescribeLogGroups
+                  - cloudwatch:DescribeAlarms
+                  - lambda:GetAccountSettings
+                  - servicequotas:GetServiceQuota
+                  - servicequotas:ListServiceQuotas
+                Resource: "*"
+              - Sid: Bedrock
+                Effect: Allow
+                Action:
+                  - bedrock:CreateKnowledgeBase
+                  - bedrock:UpdateKnowledgeBase
+                  - bedrock:DeleteKnowledgeBase
+                  - bedrock:GetKnowledgeBase
+                  - bedrock:ListKnowledgeBases
+                  - bedrock:CreateDataSource
+                  - bedrock:UpdateDataSource
+                  - bedrock:DeleteDataSource
+                  - bedrock:GetDataSource
+                  - bedrock:ListDataSources
+                  - bedrock:StartIngestionJob
+                  - bedrock:GetIngestionJob
+                  - bedrock:ListIngestionJobs
+                  - bedrock:Retrieve
+                  - bedrock:CreateGuardrail
+                  - bedrock:CreateGuardrailVersion
+                  - bedrock:UpdateGuardrail
+                  - bedrock:DeleteGuardrail
+                  - bedrock:GetGuardrail
+                  - bedrock:ListGuardrails
+                  - bedrock:ApplyGuardrail
+                  - bedrock:InvokeModel
+                  - bedrock:TagResource
+                  - bedrock:UntagResource
+                  - bedrock:ListTagsForResource
+                Resource: "*"
+              - Sid: OwnRolesOnlyInsideTheBoundary
+                Effect: Allow
+                Action: [iam:CreateRole, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:PutRolePermissionsBoundary]
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/site-qa-fn-*"
+                Condition:
+                  StringEquals: { iam:PermissionsBoundary: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/site-qa-function-boundary" }
+              - Sid: ManageOwnRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:DeleteRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/site-qa-fn-*"
+              - Sid: PassOwnRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/site-qa-fn-*"
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: [lambda.amazonaws.com, bedrock.amazonaws.com]
+              - Sid: KeepOutOfDev
+                Effect: Deny
+                Action: "*"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:s3:::site-qa-tfstate-*/dev.tfstate*"
+                  - !Sub "arn:${AWS::Partition}:s3vectors:*:*:bucket/site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:lambda:*:*:function:site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:*:*:table/site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:logs:*:*:log-group:/aws/lambda/site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:cloudwatch:*:*:alarm:site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:sns:*:*:site-qa-dev-*"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/site-qa-fn-dev-*"
+              - Sid: KeepOutOfDevSearch
+                Effect: Deny
+                Action: bedrock:*
+                Resource: "*"
+                Condition:
+                  StringEquals: { aws:ResourceTag/env: dev }
+
+Outputs:
+  DeployRoleArn:
+    Description: Goes into the GitHub environment aws-prod as the secret AWS_ROLE_ARN
+    Value: !GetAtt DeployRole.Arn
