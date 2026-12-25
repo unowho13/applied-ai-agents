@@ -84,6 +84,7 @@ Source: [`docs/environment/architecture.html`](docs/environment/architecture.htm
 |---|---|
 | `agents/` | Agent definitions (model, instructions, knowledge, limits, input/output boundaries) and test questions |
 | `endpoints/chat/` | The site assistant's public chat endpoint (Azure Functions, Python) |
+| `endpoints/site-qa-aws/`, `agents/site-qa-aws/`, `infra/aws/` | Site Q&A (AWS): the site assistant's job on Amazon Bedrock with search, for a like-for-like comparison. Not deployed yet ([setup](infra/aws/README.md)) |
 | `endpoints/p2p-bot/` | Procurement Q&A (Azure): Microsoft 365 Agents SDK on Azure Functions |
 | `endpoints/p2p-mcp/` | The shared procurement tools as an MCP server (used by Procurement Q&A (Copilot Studio)) |
 | `copilot-studio/procurement-qa/` | Procurement Q&A (Copilot Studio): setup guide, instructions, connector definition |

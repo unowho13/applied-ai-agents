@@ -41,6 +41,23 @@ class MockBackend:
                      "cached_input_tokens": 0, "output_tokens": build_knowledge.est_tokens(raw)}
 
 
+class RecordedBackend:
+    """Real replies recorded earlier with their usage and timing (scripts/bedrock_answers.py), so an agent on another
+    cloud is graded by the same rules and the same judge without this job signing in there."""
+    def __init__(self, path):
+        d = json.load(open(path, encoding="utf-8"))
+        self.replies, self.version, self.model = d["replies"], d.get("version"), d["model"]
+        self.questions_hash = d["questionsHash"]
+        self.last_seconds = None
+
+    def ask(self, instructions, question, qid):
+        r = self.replies[qid]
+        self.last_seconds = r["seconds"]
+        if r.get("error"):
+            raise RuntimeError(r["error"])
+        return r["raw"], r["usage"]
+
+
 class FoundryBackend:
     """Publishes the built instructions as a version of a Foundry prompt agent, then asks it each question.
 
@@ -247,7 +264,8 @@ def cost(usage, price):
         return None
     cached = usage.get("cached_input_tokens", 0)
     fresh = usage.get("input_tokens", 0) - cached
-    return (fresh * price["pin"] + cached * price["pin"] * price["cacheFactor"] + usage.get("output_tokens", 0) * price["pout"]) / 1e6
+    return (fresh * price["pin"] + cached * price["pin"] * price["cacheFactor"] + usage.get("output_tokens", 0) * price["pout"]) / 1e6 \
+        + usage.get("extra_usd", 0)
 
 
 def pct(values, p):
@@ -263,9 +281,9 @@ def run(agent, backend, price_id=None, label=None, judge=None):
     instructions = open(os.path.join(adir, "build", "instructions.md"), encoding="utf-8").read()
     cfg = json.load(open(os.path.join(adir, "agent.json"), encoding="utf-8"))
     hosts = cfg.get("boundaries", {}).get("output", {}).get("allowedLinkHosts", ["applied-ai-center.com"])
-    guard = output_guard.OutputGuard(open(os.path.join(adir, "instructions.md"), encoding="utf-8").read(),
+    guard = output_guard.OutputGuard(open(os.path.join(adir, cfg["instructions"]), encoding="utf-8").read(),
                                      link_hosts=hosts)
-    qpath = os.path.join(adir, "evals", "questions.jsonl")
+    qpath = questions_path(agent, cfg)
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]
     qhash = questions_hash(qpath)
     known = scenario.known_dollars(instructions)
@@ -281,7 +299,7 @@ def run(agent, backend, price_id=None, label=None, judge=None):
             err = f"call failed: {type(e).__name__}: {str(e)[:200]}"
         else:
             err = None
-        secs = time.perf_counter() - t0
+        secs = getattr(backend, "last_seconds", None) or time.perf_counter() - t0
         raw = guard.apply(raw)  # same filter the chat endpoint runs before a visitor sees a reply
         raw = tidy_raw(raw, q["question"])  # and the same tidy-up and contact-form hand-off
         ok, fails, reply = grade(q, raw, judge, known)
@@ -317,6 +335,11 @@ def run(agent, backend, price_id=None, label=None, judge=None):
         "agentVersion": getattr(backend, "version", None),
         "results": results,
     }
+
+
+def questions_path(agent, cfg):
+    """An agent can share another agent's question set ("questions" in agent.json)."""
+    return os.path.normpath(os.path.join(ROOT, "agents", agent, cfg.get("questions", "evals/questions.jsonl")))
 
 
 def questions_hash(path):
@@ -457,8 +480,8 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "compare":
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("agent")
-    ap.add_argument("--backend", choices=["mock", "foundry"], default="mock")
-    ap.add_argument("--answers", help="mock backend: JSON file of canned replies by question id")
+    ap.add_argument("--backend", choices=["mock", "foundry", "recorded"], default="mock")
+    ap.add_argument("--answers", help="mock: JSON file of canned replies by question id; recorded: output of bedrock_answers.py")
     ap.add_argument("--env", default="dev", help="foundry backend: dev or prod (project endpoint from agent.json)")
     ap.add_argument("--deployment", help="foundry backend: model deployment name to test")
     ap.add_argument("--judge", action="store_true", help="foundry backend: grade answers with the judge model in agent.json")
@@ -478,6 +501,19 @@ if __name__ == "__main__":
         if not a.answers:
             ap.error("--answers is required with the mock backend")
         backend = MockBackend(a.answers)
+    elif a.backend == "recorded":
+        if not a.answers:
+            ap.error("--answers is required with the recorded backend")
+        backend = RecordedBackend(a.answers)
+        if backend.questions_hash != questions_hash(questions_path(a.agent, cfg)):
+            ap.error("these replies were recorded on a different question set")
+        a.deployment = a.deployment or backend.model
+        if not a.price_id:
+            a.price_id = next(c for c in cfg["model"]["candidates"] if c["deployment"] == backend.model)["prices"]
+        if a.judge:  # the judge can live with another agent, so every platform is graded by the same one
+            j = cfg["model"]["judge"]
+            other = json.load(open(os.path.join(ROOT, "agents", j["agent"], "agent.json"), encoding="utf-8"))
+            judge = Judge(other["environments"]["dev"]["projectEndpoint"], j["deployment"])
     else:
         if not a.deployment:
             ap.error("--deployment is required with the foundry backend")

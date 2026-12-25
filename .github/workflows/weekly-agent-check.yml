@@ -31,6 +31,8 @@ jobs:
               agent = path.split("/")[1]
               for env in ("prod", "dev"):
                   dep = cfg["model"].get(env)
+                  if not dep:
+                      continue  # not deployed in this environment
                   life = cfg["model"].get("lifecycle", {}).get(dep)
                   if not life:
                       lines.append(f"- {agent} ({env}): no retirement date recorded for `{dep}`; add model.lifecycle.")

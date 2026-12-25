@@ -1,0 +1,207 @@
+# Site Q&A on AWS (infra/aws). Pull requests are checked without any cloud sign-in. Everything else is run by hand:
+#   plan    show what would change in AWS, change nothing
+#   deploy  apply it, upload the passages, re-index them, check the endpoint
+#   eval    ask the test questions, then grade them with the site assistant's judge
+#   stop    kill switch: the endpoint refuses every call (also what the cost breaker does)
+#   start   undo stop, or a tripped cost breaker
+# Signs in to AWS with GitHub OIDC through the aws-dev environment: no keys.
+name: Site Q&A (AWS)
+
+on:
+  pull_request:
+    paths: ["infra/aws/**", "endpoints/site-qa-aws/**", "endpoints/chat/chat_core.py", "agents/site-qa-aws/**",
+            "scripts/build_chunks.py", "scripts/package_site_qa_aws.sh", ".github/workflows/site-qa-aws.yml"]
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [plan, deploy, eval, stop, start]
+        default: plan
+      model:
+        description: "eval only: model to test (blank = the dev model in agent.json)"
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: 1.17.3
+  TF_SHA256: "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Unit tests, with requests checked against the AWS API definitions
+        run: |
+          pip install --quiet boto3 cfn-lint
+          python3 -m unittest discover -s test -p 'test_site_qa_aws.py' -v
+          cfn-lint infra/aws/bootstrap.yaml
+      - name: Package and validate
+        run: |
+          scripts/package_site_qa_aws.sh --summary | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/install_terraform.sh
+          terraform -chdir=infra/aws fmt -check -diff
+          terraform -chdir=infra/aws init -backend=false -input=false
+          terraform -chdir=infra/aws validate
+
+  aws:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: aws-dev
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: site-qa-aws-dev
+      cancel-in-progress: false
+    env:
+      ENV: dev
+      ACTION: ${{ inputs.action }}
+      AWS_REGION: us-east-2  # the project's home Region; AWS assigns it and refuses others
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Sign in to AWS (OIDC, no secret)
+        env:
+          ROLE: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          [ -n "$ROLE" ] || { echo "::error::Set AWS_ROLE_ARN in the aws-dev environment (infra/aws/README.md)"; exit 1; }
+          TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          C=$(aws sts assume-role-with-web-identity --role-arn "$ROLE" --role-session-name "gh-$GITHUB_RUN_ID" \
+            --web-identity-token "$TOKEN" --duration-seconds 3600 --query Credentials --output json)
+          for pair in AWS_ACCESS_KEY_ID:AccessKeyId AWS_SECRET_ACCESS_KEY:SecretAccessKey AWS_SESSION_TOKEN:SessionToken; do
+            v=$(jq -r ".${pair#*:}" <<< "$C"); echo "::add-mask::$v"; echo "${pair%%:*}=$v" >> "$GITHUB_ENV"
+          done
+      - name: Stop or start the endpoint
+        if: inputs.action == 'stop' || inputs.action == 'start'
+        run: |
+          if [ "$ACTION" = stop ]; then
+            aws lambda put-function-concurrency --function-name "site-qa-$ENV-chat" --reserved-concurrent-executions 0
+          else
+            aws lambda delete-function-concurrency --function-name "site-qa-$ENV-chat"
+          fi
+          echo "Endpoint: $ACTION" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare Terraform
+        if: inputs.action != 'stop' && inputs.action != 'start'
+        run: |
+          set -euo pipefail
+          scripts/package_site_qa_aws.sh --summary | tee -a "$GITHUB_STEP_SUMMARY"
+          scripts/install_terraform.sh
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          terraform -chdir=infra/aws init -input=false -backend-config="bucket=site-qa-tfstate-$ACCOUNT" \
+            -backend-config="key=$ENV.tfstate" -backend-config="region=$AWS_REGION"
+      - name: Plan
+        if: inputs.action == 'plan' || inputs.action == 'deploy'
+        run: |
+          set -euo pipefail
+          terraform -chdir=infra/aws plan -input=false -no-color -out=site-qa.tfplan \
+            -var "env=$ENV" -var "last_checkin=$(date -u +%F)" | tee plan.txt
+          { echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply, upload passages and re-index
+        if: inputs.action == 'deploy'
+        run: |
+          set -euo pipefail
+          terraform -chdir=infra/aws apply -input=false -no-color site-qa.tfplan
+          out() { terraform -chdir=infra/aws output -raw "$1"; }
+          aws s3 sync agents/site-qa-aws/build/passages "s3://$(out content_bucket)/passages/" --delete --only-show-errors
+          JOB=$(aws bedrock-agent start-ingestion-job --knowledge-base-id "$(out knowledge_base_id)" \
+            --data-source-id "$(out data_source_id)" --query ingestionJob.ingestionJobId --output text)
+          for _ in $(seq 1 60); do
+            R=$(aws bedrock-agent get-ingestion-job --knowledge-base-id "$(out knowledge_base_id)" \
+              --data-source-id "$(out data_source_id)" --ingestion-job-id "$JOB" --query ingestionJob --output json)
+            S=$(jq -r .status <<< "$R")
+            case "$S" in COMPLETE|FAILED|STOPPED) break;; esac
+            sleep 10
+          done
+          jq '{status, statistics, failureReasons}' <<< "$R" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$S" = COMPLETE ] && [ "$(jq .statistics.numberOfDocumentsFailed <<< "$R")" = 0 ]
+      - name: Smoke test (no model call)
+        if: inputs.action == 'deploy'
+        run: |
+          URL=$(terraform -chdir=infra/aws output -raw chat_url)
+          for _ in $(seq 1 6); do
+            BODY=$(curl -s --max-time 30 "${URL}api/health" || true)
+            case "$(jq -r .status <<< "$BODY" 2>/dev/null)" in
+              ok|paused) echo "Health check: $BODY" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0;;
+            esac
+            sleep 10
+          done
+          echo "::error::Health check failed after deploy: $BODY"; exit 1
+      - name: Ask the test questions
+        if: inputs.action == 'eval'
+        env:
+          MODEL: ${{ inputs.model }}
+        run: |
+          set -euo pipefail
+          pip install --quiet boto3
+          python3 scripts/bedrock_answers.py site-qa-aws --kb "$(terraform -chdir=infra/aws output -raw knowledge_base_id)" \
+            --guardrail "$(terraform -chdir=infra/aws output -raw guardrail)" ${MODEL:+--model "$MODEL"} --out replies.json
+      - uses: actions/upload-artifact@v7
+        if: inputs.action == 'eval'
+        with:
+          name: replies
+          path: replies.json
+          retention-days: 90
+
+  # Graded in the site assistant's environment, because the judge runs in Microsoft Foundry: same judge, same rules.
+  grade:
+    needs: aws
+    if: inputs.action == 'eval'
+    runs-on: ubuntu-latest
+    environment: agents-dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          name: replies
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Grade
+        run: |
+          set -euo pipefail
+          pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
+          python3 scripts/scorecard.py site-qa-aws --backend recorded --answers replies.json --judge --gate \
+            --out scorecard.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: scorecard
+          path: scorecard.json
+          retention-days: 90

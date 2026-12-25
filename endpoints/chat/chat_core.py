@@ -89,7 +89,7 @@ def cost_usd(usage, price):
     cached = usage.get("cached_input_tokens", 0)
     fresh = usage.get("input_tokens", 0) - cached
     return (fresh * price["pin"] + cached * price["pin"] * price.get("cacheFactor", 1)
-            + usage.get("output_tokens", 0) * price["pout"]) / 1e6
+            + usage.get("output_tokens", 0) * price["pout"]) / 1e6 + usage.get("extra_usd", 0)
 
 
 class Config:
@@ -149,7 +149,12 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None, known_dollars=())
         return r.status, dict(r.reply or {"error": r.code}, _code=r.code)
     try:
         raw, usage = agent(scenario.message(q, ctx))
-    except GuardrailBlock:
+    except GuardrailBlock as b:
+        # On AWS the guardrail check itself is billed, so blocked messages count against the caps too.
+        spent = cost_usd(b.usage, cfg.price) if b.usage else 0
+        if spent:
+            store.add("spend", f"agent-{cfg.agent}", f"day-{day}", spent)
+            store.add("spend", f"all-{cfg.env_name}", f"month-{month}", spent)
         return 200, dict(POLITE, _code="guardrail")
     except Exception:
         return 502, {"error": "agent_unavailable", "_code": "agent_error"}
@@ -181,7 +186,10 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None, known_dollars=())
 
 
 class GuardrailBlock(Exception):
-    """Raised by the agent call when Azure's content filter / prompt shield rejects the message."""
+    """Raised by the agent call when the platform's content filter rejects the message. usage: what it cost, if any."""
+    def __init__(self, usage=None):
+        super().__init__("guardrail")
+        self.usage = usage
 
 
 class MemoryStore:
