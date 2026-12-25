@@ -238,6 +238,7 @@ resource "aws_iam_role_policy" "chat" {
           "arn:aws:bedrock:${local.region}:${local.account}:inference-profile/${local.model_id}",
           "arn:aws:bedrock:*::foundation-model/${local.base_model}",
           "arn:aws:bedrock:::foundation-model/${local.base_model}",
+          "arn:aws:bedrock:${local.region}:${local.account}:project/default", # OpenAI models check this one too
         ]
       },
     ]
@@ -279,7 +280,7 @@ resource "aws_lambda_function" "chat" {
       QUESTIONS_PER_IP_PER_DAY = local.agent.limits.questionsPerIpPerDay
       MAX_QUESTION_CHARS       = local.agent.boundaries.input.maxQuestionChars
       MAX_BODY_BYTES           = local.agent.boundaries.input.maxBodyBytes
-      MAX_OUTPUT_TOKENS        = local.agent.maxOutputTokens
+      MAX_OUTPUT_TOKENS        = try(local.candidate.maxOutputTokens, local.agent.maxOutputTokens)
       SEARCH_RESULTS           = local.agent.search.results
       MODEL = jsonencode({
         id            = local.model_id

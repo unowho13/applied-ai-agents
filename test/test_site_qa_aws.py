@@ -23,6 +23,7 @@ TPL = open(os.path.join(ROOT, "agents", "site-assistant", "instructions.md"), en
 SCHEMA = CFG["output"]["schema"]
 GOOD = {"answer": "The default horizon is 24 months.", "category": "calculator", "confidence": "high",
         "needs_human": False, "links": ["https://applied-ai-center.com/"]}
+DEV_PRICE = next(c["prices"] for c in CFG["model"]["candidates"] if c["deployment"] == CFG["model"]["dev"])
 
 
 class FakeSearch:
@@ -295,7 +296,7 @@ class SameTestAsAzure(unittest.TestCase):
         json.dump({"model": CFG["model"]["dev"], "questionsHash": sc.questions_hash(qpath), "replies": replies}, open(path, "w"))
         card = sc.run(AGENT, sc.RecordedBackend(path), CFG["model"]["candidates"][0]["prices"])
         self.assertEqual(card["total"], len(questions))
-        self.assertAlmostEqual(card["results"][0]["cost"], (6000 * 0.3 + 100 * 2.5) / 1e6 + 0.00015)
+        self.assertAlmostEqual(card["results"][0]["cost"], (6000 * DEV_PRICE["pin"] + 100 * DEV_PRICE["pout"]) / 1e6 + 0.00015)
 
 
 class NoAlwaysOnServices(unittest.TestCase):
