@@ -94,7 +94,7 @@ def _site_qa():
     def make():
         env = os.environ
         return rag.SiteQA(
-            _client("bedrock-runtime"), _client("bedrock-agent-runtime"), kb_id=env["KNOWLEDGE_BASE_ID"],
+            _client("bedrock-runtime", 45), _client("bedrock-agent-runtime"), kb_id=env["KNOWLEDGE_BASE_ID"],
             model=json.loads(env["MODEL"]), template=_read("instructions.md"), pages=_read("pages.md"),
             schema=json.loads(_read("schema.json")), results=int(env.get("SEARCH_RESULTS", "8")),
             max_tokens=int(env.get("MAX_OUTPUT_TOKENS", "500")),

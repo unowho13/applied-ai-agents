@@ -283,9 +283,10 @@ resource "aws_lambda_function" "chat" {
       MAX_OUTPUT_TOKENS        = try(local.candidate.maxOutputTokens, local.agent.maxOutputTokens)
       SEARCH_RESULTS           = local.agent.search.results
       MODEL = jsonencode({
-        id            = local.model_id
-        outputMode    = local.candidate.outputMode
-        requestFields = try(local.candidate.requestFields, null)
+        id                     = local.model_id
+        outputMode             = local.candidate.outputMode
+        requestFields          = try(local.candidate.requestFields, null)
+        cacheWriteExtraUsdPerM = try(local.candidate.cacheWriteExtraUsdPerM, 0)
       })
       KNOWLEDGE_BASE_ID = aws_bedrockagent_knowledge_base.search.id
       GUARDRAIL_ID      = aws_bedrock_guardrail.chat.guardrail_id
