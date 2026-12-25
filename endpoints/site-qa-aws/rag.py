@@ -94,10 +94,12 @@ class SiteQA:
         system = system_prompt(self.template, self.pages, passages, message)
         r = self.runtime.converse(**request(self.model, system, message, self.schema, self.max_tokens, self.guardrail))
         u = r.get("usage", {})
-        cached = u.get("cacheReadInputTokens", 0) or 0
-        usage = {"input_tokens": u.get("inputTokens", 0) + cached, "cached_input_tokens": cached,
+        # Bedrock leaves cached tokens out of inputTokens, so add them back or the spending cap counts too little.
+        cached, written = u.get("cacheReadInputTokens") or 0, u.get("cacheWriteInputTokens") or 0
+        usage = {"input_tokens": u.get("inputTokens", 0) + cached + written, "cached_input_tokens": cached,
                  "output_tokens": u.get("outputTokens", 0),
-                 "extra_usd": math.ceil(len(message) / 1000) * self.guardrail_usd_per_unit}
+                 "extra_usd": math.ceil(len(message) / 1000) * self.guardrail_usd_per_unit
+                 + written * (self.model.get("cacheWriteExtraUsdPerM") or 0) / 1e6}
         if r.get("stopReason") == "guardrail_intervened":
             raise Blocked(usage)
         return reply_text(r), usage

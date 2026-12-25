@@ -62,7 +62,7 @@ if __name__ == "__main__":
     qa = rag.SiteQA(
         boto3.client("bedrock-runtime", region_name=region, config=conf),
         boto3.client("bedrock-agent-runtime", region_name=region, config=conf),
-        kb_id=a.kb, model={"id": model, **{k: cand[k] for k in ("outputMode", "requestFields") if k in cand}},
+        kb_id=a.kb, model={"id": model, **{k: cand[k] for k in ("outputMode", "requestFields", "cacheWriteExtraUsdPerM") if k in cand}},
         template=open(os.path.join(adir, cfg["instructions"]), encoding="utf-8").read(),
         pages=open(os.path.join(adir, "build", "pages.md"), encoding="utf-8").read(),
         schema=cfg["output"]["schema"], results=cfg["search"]["results"], max_tokens=cand.get("maxOutputTokens", cfg["maxOutputTokens"]),
@@ -77,6 +77,9 @@ if __name__ == "__main__":
     json.dump({"model": model, "questionsHash": scorecard.questions_hash(qpath), "replies": replies},
               open(a.out, "w", encoding="utf-8"), indent=1)
     failed = [k for k, r in replies.items() if r.get("error")]
+    used = [r["usage"] for r in replies.values() if r.get("usage")]
+    print("Average tokens:", {k: round(sum(u.get(k, 0) for u in used) / max(len(used), 1))
+                              for k in ("input_tokens", "cached_input_tokens", "output_tokens")})
     print(f"Recorded {len(replies)} replies from {model}; {len(failed)} calls failed.")
     for k in failed[:5]:
         print(f"  {k}: {replies[k]['error']}")

@@ -37,6 +37,10 @@ jobs:
                   if not life:
                       lines.append(f"- {agent} ({env}): no retirement date recorded for `{dep}`; add model.lifecycle.")
                       continue
+                  if not life["retires"]:  # the vendor hasn't set a date
+                      if (today - dt.date.fromisoformat(life["checked"])).days > 60:
+                          lines.append(f"- {agent} ({env}): `{dep}` had no retirement date on {life['checked']}; check again.")
+                      continue
                   days = (dt.date.fromisoformat(life["retires"]) - today).days
                   if days <= 60:
                       lines.append(f"- {agent} ({env}): `{dep}` {life['version']} retires {life['retires']}, in {days} days. "
