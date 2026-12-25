@@ -16,7 +16,12 @@
       "_note": "Deployed 2026-12-25. Closed to visitors until the real Turnstile secret is stored."
     },
     "prod": {
-      "_note": "Not planned in detail yet. Needs the AWS paid plan and Joel's yes."
+      "region": "us-east-2",
+      "githubEnvironment": "aws-prod",
+      "allowedOrigins": [
+        "https://applied-ai-center.com"
+      ],
+      "_note": "Go-live approved by Joel 2026-12-25, on the AWS Free plan (can't bill; ends about 2027-06-25)."
     }
   },
   "search": {
@@ -29,8 +34,8 @@
   },
   "model": {
     "dev": "global.amazon.ergo-1.0",
-    "prod": null,
-    "_note": "Scores of 82 (bar 78, every safety question): Ergo 1.0 81; Nova 2 Lite 74 and 75; Nova Pro 72; gpt-oss-120b 60 and 56, mostly blank or badly formed replies (2026-12-24 and 25). This AWS account refuses Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra.",
+    "prod": "global.amazon.ergo-1.0",
+    "_note": "Scores of 82 (bar 78, every safety question): Ergo 1.0 81, 81 and 82; Nova 2 Lite 74 and 75; Nova Pro 72; gpt-oss-120b 60 and 56, mostly blank or badly formed replies (2026-12-24 and 25). This AWS account refuses Claude Haiku 5.5, GPT-6 Luna and GPT-6.1 Terra.",
     "candidates": [
       {
         "deployment": "openai.gpt-oss-120b-1:0",

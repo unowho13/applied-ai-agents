@@ -4,7 +4,8 @@
 #   eval    ask the test questions, then grade them with the site assistant's judge
 #   stop    kill switch: the endpoint refuses every call (also what the cost breaker does)
 #   start   undo stop, or a tripped cost breaker
-# Signs in to AWS with GitHub OIDC through the aws-dev environment: no keys.
+# Signs in to AWS with GitHub OIDC through the aws-dev or aws-prod environment: no keys. Each has its own role, and
+# a prod run waits for Joel's approval (a rule on the aws-prod environment).
 name: Site Q&A (AWS)
 
 on:
@@ -13,6 +14,10 @@ on:
             "scripts/build_chunks.py", "scripts/package_site_qa_aws.sh", ".github/workflows/site-qa-aws.yml"]
   workflow_dispatch:
     inputs:
+      env:
+        type: choice
+        options: [dev, prod]
+        default: dev
       action:
         type: choice
         options: [plan, deploy, eval, stop, start]
@@ -50,7 +55,8 @@ jobs:
         run: |
           pip install --quiet boto3 cfn-lint
           python3 -m unittest discover -s test -p 'test_site_qa_aws.py' -v
-          cfn-lint infra/aws/bootstrap.yaml
+          cfn-lint infra/aws/bootstrap.yaml infra/aws/prod-role.yaml
+          bash -n infra/aws/setup-prod.sh
       - name: Package and validate
         run: |
           scripts/package_site_qa_aws.sh --summary | tee -a "$GITHUB_STEP_SUMMARY"
@@ -60,18 +66,18 @@ jobs:
           terraform -chdir=infra/aws validate
 
   aws:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !(inputs.env == 'prod' && inputs.action == 'eval')  # tests run in dev
     runs-on: ubuntu-latest
-    environment: aws-dev
+    environment: aws-${{ inputs.env }}
     timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
     concurrency:
-      group: site-qa-aws-dev
+      group: site-qa-aws-${{ inputs.env }}
       cancel-in-progress: false
     env:
-      ENV: dev
+      ENV: ${{ inputs.env }}
       ACTION: ${{ inputs.action }}
       AWS_REGION: us-east-2  # the project's home Region; AWS assigns it and refuses others
     steps:
@@ -89,7 +95,7 @@ jobs:
           ROLE: ${{ secrets.AWS_ROLE_ARN || vars.AWS_ROLE_ARN }}  # a secret keeps the account number out of public logs
         run: |
           set -euo pipefail
-          [ -n "$ROLE" ] || { echo "::error::Set AWS_ROLE_ARN in the aws-dev environment (infra/aws/README.md)"; exit 1; }
+          [ -n "$ROLE" ] || { echo "::error::Set AWS_ROLE_ARN in the aws-$ENV environment (infra/aws/README.md)"; exit 1; }
           echo "::add-mask::$(cut -d: -f5 <<< "$ROLE")"  # account number, also inside bucket names and ARNs
           TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)

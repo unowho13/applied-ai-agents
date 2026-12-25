@@ -266,6 +266,25 @@ Resources:
                 Condition:
                   StringEquals:
                     iam:PassedToService: [lambda.amazonaws.com, bedrock.amazonaws.com]
+              - Sid: KeepOutOfProd
+                Effect: Deny
+                Action: "*"
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:s3:::site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:s3:::site-qa-tfstate-*/prod.tfstate*"
+                  - !Sub "arn:${AWS::Partition}:s3vectors:*:*:bucket/site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:lambda:*:*:function:site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:dynamodb:*:*:table/site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:logs:*:*:log-group:/aws/lambda/site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:cloudwatch:*:*:alarm:site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:sns:*:*:site-qa-prod-*"
+                  - !Sub "arn:${AWS::Partition}:iam::*:role/site-qa-fn-prod-*"
+              - Sid: KeepOutOfProdSearch
+                Effect: Deny
+                Action: bedrock:*
+                Resource: "*"
+                Condition:
+                  StringEquals: { aws:ResourceTag/env: prod }
 
   Budget:
     Type: AWS::Budgets::Budget

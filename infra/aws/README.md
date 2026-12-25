@@ -2,7 +2,7 @@
 
 The site assistant's job rebuilt on Amazon Bedrock, to compare the two platforms on the same instructions and the same
 82 test questions. Difference by design: Azure sends the whole site with every question; this one searches the site and
-sends about twelve passages. Status: running in dev since 2026-12-25, with Amazon Ergo 1.0.
+sends about twelve passages. Status: in dev since 2026-12-25, with Amazon Ergo 1.0; prod is set up below.
 
 | Piece | Service | Cost with no visitors |
 |---|---|---|
@@ -54,8 +54,16 @@ home Region that AWS picks (US: Ohio, `us-east-2`), and an organization that AWS
 Actions > **Site Q&A (AWS)**: `plan`, `deploy`, `eval`, `stop`, `start`. `stop` is the kill switch. `start` also resets a
 tripped cost breaker; a deploy does not.
 
-## Before this goes public
+## Prod (the live demo page)
 
-- Move to the paid plan (the Free plan closes the account after 6 months, or earlier when the credits run out).
-- Set the $20 project spend limit straight after upgrading, and use a second project for prod.
-- Own Turnstile widget, a demo page on the site, and a passing eval: safety 100% and at least 78 of 82.
+Same account and same code as dev, with its own resources (`site-qa-prod-*`), state file, Turnstile widget and GitHub
+sign-in. Each sign-in is refused on the other environment's resources, and a prod run waits for approval.
+
+1. **Cloudflare.** A Turnstile widget for `applied-ai-center.com`, mode Invisible.
+2. **CloudShell.** Run `setup-prod.sh`. It asks for the widget's secret key and prints the value for step 3.
+3. **GitHub.** Environment `aws-prod`: branch `main` only, a required reviewer, and the secret `AWS_ROLE_ARN`.
+4. **Deploy.** Actions > Site Q&A (AWS), `env: prod`, `action: deploy`. Test in dev first (`eval` runs only there).
+
+Prod runs on the Free plan, which can't bill. It ends about 2027-06-25; AWS then closes the account unless it is
+upgraded. Set the $20 project spend limit on the day of any upgrade. The agent also stops answering 90 days after its
+last prod deploy, so redeploy at least once a quarter.
