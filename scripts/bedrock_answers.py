@@ -57,7 +57,7 @@ if __name__ == "__main__":
         kb_id=a.kb, model={"id": model, **{k: cand[k] for k in ("outputMode", "requestFields") if k in cand}},
         template=open(os.path.join(adir, cfg["instructions"]), encoding="utf-8").read(),
         pages=open(os.path.join(adir, "build", "pages.md"), encoding="utf-8").read(),
-        schema=cfg["output"]["schema"], results=cfg["search"]["results"], max_tokens=cfg["maxOutputTokens"],
+        schema=cfg["output"]["schema"], results=cfg["search"]["results"], max_tokens=cand.get("maxOutputTokens", cfg["maxOutputTokens"]),
         guardrail={"id": gid, "version": gver}, guardrail_usd_per_unit=cfg["guardrailUsdPerUnit"])
     qpath = scorecard.questions_path(a.agent, cfg)
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]

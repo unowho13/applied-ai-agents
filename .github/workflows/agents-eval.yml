@@ -30,6 +30,7 @@ on:
       - "agents/*/instructions.md"
       - "agents/*/agent.json"
       - "agents/*/evals/**"
+      - "!agents/site-qa-aws/**"  # tested by site-qa-aws.yml
       - "scripts/build_knowledge.py"
       - "scripts/output_guard.py"
       - "scripts/scorecard.py"

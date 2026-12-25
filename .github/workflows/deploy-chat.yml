@@ -10,6 +10,9 @@ on:
       - "agents/**"
       - "endpoints/chat/**"
       - "scripts/**"
+      - "!agents/site-qa-aws/**"  # the AWS agent and its scripts: site-qa-aws.yml
+      - "!scripts/bedrock_answers.py"
+      - "!scripts/build_chunks.py"
       - ".github/workflows/deploy-chat.yml"
   workflow_dispatch:
     inputs:

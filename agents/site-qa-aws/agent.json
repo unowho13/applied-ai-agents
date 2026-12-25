@@ -23,15 +23,63 @@
     "_note": "Passage sizes in characters (about 4 per token); results = passages sent with each question.",
     "targetChars": 1600,
     "maxChars": 2800,
-    "results": 8,
+    "results": 12,
     "embeddingModel": "amazon.titan-embed-text-v2:0",
     "dimensions": 1024
   },
   "model": {
-    "dev": "global.amazon.nova-2-lite-v1:0",
+    "dev": "global.openai.gpt-6-luna",
     "prod": null,
-    "_note": "Dev starts on an Amazon model because AWS doesn't offer Claude Haiku 5.5 to this account (access check, 2026-12-24). The comparison on the test questions decides.",
+    "_note": "Nova 2 Lite scored 74 and 75 of 82 (2026-12-24 and 25): it does its own math on calculator questions. Next in line, cheapest first: GPT-6 Luna, then GPT-6.1 Terra. AWS doesn't offer Claude Haiku 5.5 to this account (access check, 2026-12-24).",
     "candidates": [
+      {
+        "deployment": "global.openai.gpt-6-luna",
+        "outputMode": "schema",
+        "maxOutputTokens": 1500,
+        "_maxOutputTokens": "Includes the model's reasoning, which is billed as output.",
+        "requestFields": {
+          "reasoning": {
+            "effort": "low"
+          },
+          "text": {
+            "format": {
+              "strict": true
+            }
+          }
+        },
+        "prices": {
+          "name": "GPT-6 Luna",
+          "pin": 0.1,
+          "pout": 0.5,
+          "cacheFactor": 0.1,
+          "source": "site/pricing.json 2026-12-21"
+        },
+        "priceId": "gpt6-luna"
+      },
+      {
+        "deployment": "global.openai.gpt-6.1-terra",
+        "outputMode": "schema",
+        "maxOutputTokens": 1500,
+        "_maxOutputTokens": "Includes the model's reasoning, which is billed as output.",
+        "requestFields": {
+          "reasoning": {
+            "effort": "low"
+          },
+          "text": {
+            "format": {
+              "strict": true
+            }
+          }
+        },
+        "prices": {
+          "name": "GPT-6.1 Terra",
+          "pin": 1,
+          "pout": 5,
+          "cacheFactor": 0.05,
+          "source": "site/pricing.json 2026-12-21"
+        },
+        "priceId": "gpt61-terra"
+      },
       {
         "deployment": "global.amazon.nova-2-lite-v1:0",
         "outputMode": "tool",
@@ -80,6 +128,18 @@
       "_note": "The same judge as the site assistant (in Microsoft Foundry), so scores are comparable."
     },
     "lifecycle": {
+      "global.openai.gpt-6-luna": {
+        "version": "openai.gpt-6-luna",
+        "retires": "2027-09-22",
+        "checked": "2026-12-25",
+        "source": "Bedrock model card: end of life no sooner than this date."
+      },
+      "global.openai.gpt-6.1-terra": {
+        "version": "openai.gpt-6.1-terra",
+        "retires": "2027-10-26",
+        "checked": "2026-12-25",
+        "source": "Bedrock model card: end of life no sooner than this date."
+      },
       "global.amazon.nova-2-lite-v1:0": {
         "version": "v1:0",
         "retires": "2027-06-24",
