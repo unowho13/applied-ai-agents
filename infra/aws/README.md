@@ -34,20 +34,20 @@ home Region that AWS picks (US: Ohio, `us-east-2`), and an organization that AWS
 - MFA belongs to whatever you sign in with (Google, GitHub, Apple, Amazon, or the Builder ID itself).
 - IAM users can't sign in to the console. None are needed.
 - We can't write service control policies, or use the budget that blocks Bedrock.
-- S3 Vectors isn't on AWS's supported-services list. `access-check.sh` settles it. If it's refused, the search index
-  moves into the function itself: about 200 passages is small enough, and it costs nothing.
-- Models offered only through cross-Region inference should work (AWS says that is allowed); the check confirms it.
+- S3 Vectors isn't on AWS's supported-services list, but it works (checked 2026-12-24), as do models offered only through
+  cross-Region inference.
 - **Don't activate advanced features.** It can't be undone, needs the paid plan and removes the spend limit.
 
 ## One-time setup (by hand)
 
-1. **Access check.** Open CloudShell in the project and paste `access-check.sh`. Fix or design around any FAIL first.
-2. **Bootstrap.** CloudFormation > Create stack > Upload `bootstrap.yaml`, stack name `site-qa-bootstrap`, your email for
-   alerts. It creates no servers.
+1. **Access check.** In CloudShell, run `access-check.sh`. Done 2026-12-24 in `us-east-2`: everything passed except Claude
+   Haiku 5.5, which AWS doesn't offer to this account yet. Amazon's Nova models work.
+2. **Setup.** In CloudShell, run `setup.sh`. It creates the `bootstrap.yaml` stack (no servers) and a placeholder for the
+   Turnstile secret, which keeps the endpoint closed to visitors until a real one is stored.
 3. **GitHub.** Repo Settings > Environments > New environment `aws-dev`, limited to the `main` branch. Add the variable
-   `AWS_ROLE_ARN` with the stack's `DeployRoleArn` output.
-4. **Turnstile secret.** Systems Manager > Parameter Store > Create parameter `/site-qa/dev/turnstile-secret`, tier
-   Standard, type SecureString, default key. The value comes from Cloudflare and never goes in the repo or a chat.
+   `AWS_ROLE_ARN` with the value `setup.sh` prints.
+4. **Before a web page uses it:** store the real Turnstile secret in Parameter Store, `/site-qa/dev/turnstile-secret`. It
+   comes from Cloudflare and never goes in the repo or a chat.
 
 ## Run it
 
