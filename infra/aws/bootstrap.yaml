@@ -136,7 +136,7 @@ Resources:
 
   StateBucket:
     Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate  # kept if the stack is deleted, removed if creating it fails
     UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Sub "site-qa-tfstate-${AWS::AccountId}"
