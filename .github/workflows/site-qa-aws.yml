@@ -83,10 +83,11 @@ jobs:
           python-version: "3.13"
       - name: Sign in to AWS (OIDC, no secret)
         env:
-          ROLE: ${{ vars.AWS_ROLE_ARN }}
+          ROLE: ${{ secrets.AWS_ROLE_ARN || vars.AWS_ROLE_ARN }}  # a secret keeps the account number out of public logs
         run: |
           set -euo pipefail
           [ -n "$ROLE" ] || { echo "::error::Set AWS_ROLE_ARN in the aws-dev environment (infra/aws/README.md)"; exit 1; }
+          echo "::add-mask::$(cut -d: -f5 <<< "$ROLE")"  # account number, also inside bucket names and ARNs
           TOKEN=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           echo "::add-mask::$TOKEN"
