@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_knowledge as bk  # noqa: E402
 
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+FAQ = re.compile(r"frequently asked questions > ", re.I)
 
 
 def sections(text):
@@ -71,17 +72,20 @@ def split_long(text, limit):
 
 
 def passages(docs, target, limit):
-    """Small neighbouring sections of a page are joined up to `target` characters; long ones are cut at `limit`."""
+    """Small neighbouring sections of a page are joined up to `target` characters; long ones are cut at `limit`.
+    Each FAQ question stays its own passage: joined to an unrelated question, its answer was not found by search."""
     out = []
     for d in docs:
-        items = []  # (first heading, text)
+        items, alone = [], False  # alone: the last item is an FAQ answer, so nothing may join it
         for head, body in sections(d["text"]):
+            faq = bool(FAQ.search(head))
             for piece in split_long(body, limit):
                 block = (f"[{head}]\n" if head else "") + piece
-                if items and len(items[-1]) + len(block) + 2 <= target:
+                if items and not faq and not alone and len(items[-1]) + len(block) + 2 <= target:
                     items[-1] += "\n\n" + block
                 else:
                     items.append(block)
+                alone = faq
         for n, text in enumerate(items):
             header = f"Source: {d['title']}\nURL: {d['url']}\n"
             if d.get("note"):
