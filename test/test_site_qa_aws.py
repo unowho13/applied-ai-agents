@@ -71,7 +71,7 @@ class Passages(unittest.TestCase):
 
     def test_every_page_is_searchable_and_listed(self):
         pages = open(os.path.join(self.tmp, "pages.md"), encoding="utf-8").read()
-        self.assertRegex(pages, r"^About the site: .*[Bb]uilt and maintained by")
+        self.assertRegex(pages, r"^About the site: .*(?:[Bb]uilt|[Ww]ritten) and maintained by")
         for d in self.docs:
             self.assertIn(d["url"], pages)
             self.assertTrue(any(f"URL: {d['url']}\n" in t for t in self.files.values()), d["url"])

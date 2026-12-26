@@ -213,15 +213,21 @@
     "sources": [
       {
         "type": "page",
-        "path": "site/index.html",
-        "url": "https://applied-ai-center.com/",
+        "path": "site/tools/ai-agent-roi-calculator/index.html",
+        "url": "https://applied-ai-center.com/tools/ai-agent-roi-calculator/",
         "title": "AI Agent ROI Calculator (page and FAQ)"
       },
       {
         "type": "page",
-        "path": "site/project.html",
-        "url": "https://applied-ai-center.com/project.html",
+        "path": "site/tools/ai-project-cost-calculator/index.html",
+        "url": "https://applied-ai-center.com/tools/ai-project-cost-calculator/",
         "title": "AI Project Cost Calculator (page and FAQ)"
+      },
+      {
+        "type": "page",
+        "path": "site/about/index.html",
+        "url": "https://applied-ai-center.com/about/",
+        "title": "About Joel Hill, who writes the site"
       },
       {
         "type": "insights",
@@ -240,7 +246,7 @@
       {
         "type": "pricing",
         "path": "site/pricing.json",
-        "url": "https://applied-ai-center.com/",
+        "url": "https://applied-ai-center.com/tools/ai-agent-roi-calculator/",
         "title": "Model prices used by the ROI calculator"
       }
     ]
