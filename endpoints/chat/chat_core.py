@@ -164,6 +164,8 @@ def handle(cfg, req, store, turnstile, agent, guard, now=None, known_dollars=())
     # Per-question numbers for the usage log. Never the question or answer text.
     metrics = {"in": usage.get("input_tokens", 0), "cached": usage.get("cached_input_tokens", 0),
                "out": usage.get("output_tokens", 0), "usd": round(spent, 6)}
+    if usage.get("search"):
+        metrics["search"] = usage["search"]  # "both" or "keywords": how the passages were found
     try:
         reply = json.loads(guard(raw))
     except ValueError:
@@ -209,7 +211,7 @@ REQUIRED_SETTINGS = ("AGENT_NAME", "PROJECT_ENDPOINT", "TABLE_ENDPOINT", "DAILY_
                      "PRICE_IN", "PRICE_OUT", "ALLOWED_ORIGINS", "TURNSTILE_SECRET")
 
 
-def health_checks(env, table_probe, agent_probe):
+def health_checks(env, table_probe, agent_probe, search_probe=lambda: "off"):
     """Is this endpoint able to answer? Settings present, Key Vault secret resolved, storage and the agent
     reachable. Makes no model call and needs no Turnstile, so it costs nothing to run after every deploy and
     on a schedule. Reports check names and pass/fail only, never values.
@@ -219,7 +221,7 @@ def health_checks(env, table_probe, agent_probe):
     checks["settings"] = not missing
     secret = env.get("TURNSTILE_SECRET", "")
     checks["key_vault_secret"] = bool(secret) and not secret.startswith("@Microsoft.KeyVault")
-    for name, probe in (("storage", table_probe), ("agent", agent_probe)):
+    for name, probe in (("storage", table_probe), ("agent", agent_probe), ("search", search_probe)):
         if missing:
             checks[name] = False
             continue

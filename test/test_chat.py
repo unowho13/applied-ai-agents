@@ -197,6 +197,12 @@ class HealthTest(unittest.TestCase):
     def test_skipped_probe_does_not_fail(self):
         self.assertEqual(cc.health_checks(dict(self.GOOD), lambda: None, lambda: "skipped")["status"], "ok")
 
+    def test_missing_search_index_fails_the_health_check(self):
+        def missing():
+            raise RuntimeError("search is on but index.json is missing")
+        r = cc.health_checks(dict(self.GOOD), lambda: None, lambda: None, missing)
+        self.assertEqual((r["status"], r["checks"]["search"]), ("fail", False))
+
     def test_kill_switch_reports_paused(self):
         r = cc.health_checks(dict(self.GOOD, AGENTS_ENABLED="false"), lambda: None, lambda: None)
         self.assertEqual(r["status"], "paused")

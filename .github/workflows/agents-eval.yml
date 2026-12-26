@@ -28,6 +28,11 @@ on:
         description: "Before/after comparison: 3 full runs, 3 runs each of the broad and about-Joel questions, and 20 uncached questions, on frozen content"
         type: boolean
         default: false
+      knowledge:
+        description: "Comparison: send the whole pack (before) or search (after)"
+        type: choice
+        options: [pack, search]
+        default: pack
       content_ref:
         description: "Comparison: site commit to freeze the content at (full SHA)"
         default: "a5da371d64e262c77af727890280a0f00f05e528"
@@ -41,6 +46,9 @@ on:
       - "scripts/build_knowledge.py"
       - "scripts/output_guard.py"
       - "scripts/scorecard.py"
+      - "scripts/site_search.py"
+      - "scripts/build_index.py"
+      - "scripts/build_chunks.py"
   schedule:
     - cron: "7 12 * * *"   # daily; runs only if the site's content changed (see the first step)
 
@@ -205,6 +213,7 @@ jobs:
       - name: Ask and grade
         env:
           PART: ${{ matrix.part }}
+          KNOWLEDGE: ${{ inputs.knowledge }}
         run: |
           set -u -o pipefail
           mkdir -p results
@@ -215,7 +224,7 @@ jobs:
             *)        extra="" ;;
           esac
           python3 scripts/scorecard.py site-assistant --backend foundry --env dev --deployment gpt-4.1-mini \
-            --judge $extra --label "$PART" --out "results/$PART.json" | tee -a "$GITHUB_STEP_SUMMARY"
+            --judge --knowledge "$KNOWLEDGE" $extra --label "$KNOWLEDGE $PART" --out "results/$PART.json" | tee -a "$GITHUB_STEP_SUMMARY"
           # One line per question in the log, the only place later analysis can read it from.
           python3 - "results/$PART.json" <<'PY'
           import json, sys

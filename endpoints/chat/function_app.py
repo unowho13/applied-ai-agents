@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts"))  # local runs; the deploy copies output_guard.py in
 import chat_core  # noqa: E402
 import output_guard  # noqa: E402
+import site_search  # noqa: E402
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 _cache = {}
@@ -92,11 +93,38 @@ def turnstile(token, ip):
         return False  # fail closed
 
 
+def _search():
+    """(index, embed, results) when this deploy searches the site, or None when the agent holds the whole pack.
+    The deploy ships index.json only in search mode; SEARCH_REQUIRED makes a missing file an error, not a quiet switch."""
+    if "search" not in _cache:
+        path = os.path.join(HERE, "index.json")
+        if not os.path.exists(path):
+            if os.environ.get("SEARCH_REQUIRED") == "true":
+                raise RuntimeError("search is on but index.json is missing")
+            _cache["search"] = None
+        else:
+            index = site_search.Index.load(path)
+            embed = None
+            if index.vectors:
+                many = site_search.embedder(os.environ["PROJECT_ENDPOINT"], os.environ["EMBEDDING_MODEL"], index.dimensions,
+                                            _credential(), timeout=4, retries=1)
+                embed = lambda text: many([text])[0]  # noqa: E731
+            _cache["search"] = (index, embed, int(os.environ.get("SEARCH_RESULTS", "12")))
+    return _cache["search"]
+
+
 def agent(question):
     if "client" not in _cache:
         from azure.ai.projects import AIProjectClient
         project = AIProjectClient(endpoint=os.environ["PROJECT_ENDPOINT"], credential=_credential())
         _cache["client"] = project.get_openai_client(agent_name=os.environ["AGENT_NAME"]).with_options(max_retries=2)
+    found, how = _search(), ""
+    if found:
+        index, embed, results = found
+        passages, how = index.find(question, results, embed)
+        if how == "keywords" and embed:
+            logging.warning("search fell back to keywords only: the embedding model did not answer")
+        question = site_search.model_input(question, passages, _template())
     try:
         # store=False: Foundry keeps no copy of the question, context or answer (nothing visitors send is stored).
         r = _cache["client"].responses.create(input=question, store=False,
@@ -108,12 +136,19 @@ def agent(question):
     u = r.usage
     cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
     return r.output_text or "", {"input_tokens": u.input_tokens, "cached_input_tokens": cached,
-                                 "output_tokens": u.output_tokens}
+                                 "output_tokens": u.output_tokens, "search": how}
+
+
+def _template():
+    if "template" not in _cache:
+        with open(os.path.join(HERE, "instructions.md"), encoding="utf-8") as f:
+            _cache["template"] = f.read()
+    return _cache["template"]
 
 
 def _guard():
     if "guard" not in _cache:
-        tpl = open(os.path.join(HERE, "instructions.md"), encoding="utf-8").read()
+        tpl = _template()
         hosts = [h.strip() for h in os.environ.get("ALLOWED_LINK_HOSTS", "applied-ai-center.com").split(",")]
         _cache["guard"] = output_guard.OutputGuard(tpl, link_hosts=hosts)
     return _cache["guard"].apply
@@ -163,6 +198,11 @@ def _probe_table():
     _cache["store"].get("spend", "health", "probe")
 
 
+def _probe_search():
+    found = _search()
+    return "off" if not found else bool(found[0].texts)
+
+
 def _probe_agent():
     from azure.ai.projects import AIProjectClient
     project = AIProjectClient(endpoint=os.environ["PROJECT_ENDPOINT"], credential=_credential())
@@ -177,7 +217,7 @@ def health(req: func.HttpRequest) -> func.HttpResponse:
     now = time.time()
     hit = _cache.get("health")
     if not hit or now - hit[0] > 60:  # at most one real check a minute per instance
-        hit = (now, chat_core.health_checks(os.environ, _probe_table, _probe_agent))
+        hit = (now, chat_core.health_checks(os.environ, _probe_table, _probe_agent, _probe_search))
         _cache["health"] = hit
     body = hit[1]
     return func.HttpResponse(json.dumps(body), status_code=200 if body["status"] != "fail" else 503,

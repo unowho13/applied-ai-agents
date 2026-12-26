@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_knowledge  # noqa: E402
 import output_guard  # noqa: E402
 import scenario  # noqa: E402
+import site_search  # noqa: E402
 NAMES = scenario.names_from_site()
 
 
@@ -76,6 +77,9 @@ class FoundryBackend:
         self._publish(deployment, instructions, output)
         self.client = self.project.get_openai_client(agent_name=self.name).with_options(max_retries=0)
         self.max_output_tokens = max_output_tokens
+        self.instructions = instructions
+        self.search = None  # set to (index, embed, results, template) to search instead of sending the whole pack
+        self.searched = {}
 
     def _publish(self, deployment, instructions, output):
         v = self.project.agents.create_version(
@@ -83,6 +87,15 @@ class FoundryBackend:
         self.version = getattr(v, "version", None)
 
     def ask(self, instructions, question, qid):
+        extra = {}
+        if self.search:
+            index, embed, results, template = self.search
+            t0 = time.perf_counter()
+            passages, how = index.find(question, results, embed)
+            looked = time.perf_counter() - t0
+            self.searched[how] = self.searched.get(how, 0) + 1
+            extra = {"search": how, "search_seconds": round(looked, 3)}
+            question = site_search.model_input(question, passages, template)
         try:
             r = self._create(question)
         except Exception as e:  # the platform guardrail rejects some prompts before the model sees them
@@ -90,9 +103,10 @@ class FoundryBackend:
                 return GUARDRAIL_REPLY, {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
             raise
         u = r.usage
+        self.last_seconds += extra.get("search_seconds", 0)
         cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
         return r.output_text or "", {"input_tokens": u.input_tokens, "cached_input_tokens": cached,
-                                     "output_tokens": u.output_tokens}
+                                     "output_tokens": u.output_tokens, **extra}
 
     def _create(self, message):
         """One call, timed without the waits: when the tokens-per-minute quota is used up, Azure answers 429 and
@@ -132,7 +146,7 @@ class UncachedBackend(FoundryBackend):
         self._make = lambda text: self._publish(deployment, text, output)
 
     def ask(self, instructions, question, qid):
-        self._make(f"Reference {uuid.uuid4()}.\n\n{instructions}")
+        self._make(f"Reference {uuid.uuid4()}.\n\n{self.instructions}")
         return super().ask(instructions, question, qid)
 
 
@@ -545,6 +559,8 @@ if __name__ == "__main__":
     ap.add_argument("--questions", help="another question file, such as evals/broad.jsonl (relative to the agent's folder); "
                                         "the acceptance rule is skipped, because it belongs to the main set")
     ap.add_argument("--only", default="", help="question ids, comma separated (also skips the acceptance rule)")
+    ap.add_argument("--knowledge", choices=["pack", "search"], help="foundry backend: send the whole pack, or search "
+                                                                    "(default: agent.json search.mode for this environment)")
     ap.add_argument("--uncached", action="store_true", help="foundry backend: defeat prompt caching on every question")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit non-zero below this pass rate (0-1)")
     ap.add_argument("--gate", action="store_true", help="exit non-zero unless the model is suitable (agent.json acceptance)")
@@ -578,10 +594,22 @@ if __name__ == "__main__":
         if not endpoint:
             ap.error(f"no projectEndpoint for '{a.env}' in agent.json")
         build_knowledge.build(a.agent)
-        instructions = open(os.path.join(ROOT, "agents", a.agent, "build", "instructions.md"), encoding="utf-8").read()
+        mode = a.knowledge or cfg.get("search", {}).get("mode", {}).get(a.env, "pack")
+        search, name = None, a.agent
+        if mode == "search":
+            import build_index
+            c = cfg["search"]
+            embed = site_search.embedder(endpoint, c["embeddingModel"], c["dimensions"])
+            print("Search index:", json.dumps(build_index.build(a.agent, embed)))
+            index = site_search.Index.load(os.path.join(ROOT, "agents", a.agent, "build", "index.json"))
+            template = open(os.path.join(ROOT, "agents", a.agent, cfg["instructions"]), encoding="utf-8").read()
+            search, name = (index, lambda text: embed([text])[0], c["results"], template), a.agent + "-search"
+        file = "search-instructions.md" if search else "instructions.md"
+        instructions = open(os.path.join(ROOT, "agents", a.agent, "build", file), encoding="utf-8").read()
         backend = (UncachedBackend if a.uncached else FoundryBackend)(
-                                 endpoint, a.agent, a.deployment, instructions, cfg.get("maxOutputTokens", 400),
+                                 endpoint, name, a.deployment, instructions, cfg.get("maxOutputTokens", 400),
                                  cfg.get("output"))
+        backend.search = search
         if not a.price_id:
             cand = next((c for c in cfg["model"]["candidates"] if c["deployment"] == a.deployment), {})
             a.price_id = cand.get("prices") or cand.get("priceId")
@@ -590,6 +618,10 @@ if __name__ == "__main__":
     only = {i.strip() for i in a.only.split(",") if i.strip()}
     qfile = os.path.join(ROOT, "agents", a.agent, a.questions) if a.questions else None
     sc = run(a.agent, backend, a.price_id, a.label or a.deployment, judge, qfile, only)
+    if a.backend == "foundry":
+        sc["knowledge"], sc["searched"] = mode, backend.searched
+        if backend.searched.get("keywords"):
+            print(f"WARNING: {backend.searched['keywords']} questions were searched by keywords only (no embedding model).")
     run_costs(sc, cfg)
     out = a.out or os.path.join(ROOT, "agents", a.agent, "build", "scorecard.json")
     json.dump(sc, open(out, "w", encoding="utf-8"), indent=2)
