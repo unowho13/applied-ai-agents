@@ -33,6 +33,10 @@ on:
         type: choice
         options: [pack, search]
         default: pack
+      smoke:
+        description: "Comparison: only 5 questions, to prove the setup works (can run beside a long run)"
+        type: boolean
+        default: false
       content_ref:
         description: "Comparison: site commit to freeze the content at (full SHA)"
         default: "a5da371d64e262c77af727890280a0f00f05e528"
@@ -57,7 +61,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: agents-eval
+  group: agents-eval${{ inputs.smoke && '-smoke' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -190,7 +194,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        part: [uncached, broad-1, joel-1, full-1, broad-2, joel-2, full-2, broad-3, joel-3, full-3]
+        part: ${{ fromJSON(inputs.smoke && '["smoke"]' || '["uncached","broad-1","joel-1","full-1","broad-2","joel-2","full-2","broad-3","joel-3","full-3"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out the frozen site content
@@ -219,6 +223,7 @@ jobs:
           mkdir -p results
           case "$PART" in
             uncached) extra="--uncached --only q02,q04,q06,q08,q10,q12,q14,q16,q18,q20,q22,q24,q26,q28,q30,q32,q34,q36,q38,q68" ;;
+            smoke)    extra="--only q14,q26,q45,q49,s13" ;;
             broad-*)  extra="--questions evals/broad.jsonl" ;;
             joel-*)   extra="--questions evals/about-joel.jsonl" ;;
             *)        extra="" ;;
