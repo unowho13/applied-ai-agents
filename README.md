@@ -1,12 +1,13 @@
 # Applied AI agents
 
-Working AI agents on Microsoft Azure, built with Claude Code, with the infrastructure, guardrails and tests that make them safe to leave running. Every agent here is written up as an Insight on [applied-ai-center.com](https://applied-ai-center.com/insights/), which covers the time spent, the costs and the decisions; this repo is the code behind it.
+Working AI agents on Microsoft Azure and AWS, built with Claude Code, with the infrastructure, guardrails and tests that make them safe to leave running. Every agent here is written up as an Insight on [applied-ai-center.com](https://applied-ai-center.com/insights/), which covers the time spent, the costs and the decisions; this repo is the code behind it.
 
 | Agent | What it is | Status | Write-up |
 |---|---|---|---|
 | **Procurement Q&A (Azure)** | Internal agent in Microsoft Teams that answers procure-to-pay questions from Azure SQL and SharePoint **as the signed-in person**, so each person sees only what they are allowed to see | Dev, tested as real test users | [Building a permission-aware internal AI agent in Microsoft Teams](https://applied-ai-center.com/insights/permission-aware-internal-ai-agent-teams/) |
 | **Procurement Q&A (Copilot Studio)** | The same internal agent rebuilt in Microsoft Copilot Studio, on the same data and permissions, calling the same tools through a portable MCP server | Dev, tested as real test users | [Rebuilding a permission-aware AI agent in Copilot Studio on a portable MCP tools server](https://applied-ai-center.com/insights/permission-aware-ai-agent-copilot-studio-mcp/) |
 | **Site assistant** | This website's public agent: answers questions about the site's calculators and Insights | Live on [applied-ai-center.com](https://applied-ai-center.com) | [Building a public AI assistant for this site on Microsoft Foundry](https://applied-ai-center.com/insights/ai-built-public-site-assistant-agent/) |
+| **Site Q&A (AWS)** | The site assistant rebuilt on Amazon Bedrock with search over the site, tested on the same 82 questions | Live: [ask it a question](https://applied-ai-center.com/demos/aws-site-qa/) | [Rebuilding this site's AI assistant on Amazon Bedrock](https://applied-ai-center.com/insights/ai-agent-amazon-bedrock-vs-azure/) |
 
 Next: **Procurement Orchestrator**, a Teams agent that routes each question to the standalone agents as the signed-in person ([why Azure for the orchestrator](https://applied-ai-center.com/insights/microsoft-agent-orchestration-copilot-studio-vs-azure/)).
 
@@ -70,9 +71,27 @@ Source: [`docs/site-assistant/architecture.html`](docs/site-assistant/architectu
 
 Details: [agents/README.md](agents/README.md)
 
+## Site Q&A (AWS): what it proves
+
+The same job, instructions and test as the site assistant, on a second cloud. The main design difference: it searches the site and sends about 12 passages with each question, instead of sending the whole site.
+
+| Claim | Where to look |
+|---|---|
+| A fair comparison: the same instructions, 82 questions and grader on both clouds. Amazon Ergo 1.0 scored 81, 81 and 82; the other models that ran scored 56 to 75 and missed the bar of 78 | [`agent.json`](agents/site-qa-aws/agent.json), [`bedrock_answers.py`](scripts/bedrock_answers.py), [`scorecard.py`](scripts/scorecard.py) |
+| Search with no always-on cost: a Bedrock Knowledge Base on S3 Vectors, with each FAQ question as its own passage | [`main.tf`](infra/aws/main.tf), [`build_chunks.py`](scripts/build_chunks.py) |
+| It can't quietly get expensive: the deploy role is refused always-on services, a test fails if the code adds one, spending is capped at $0.25 a day in code, and a traffic spike switches the endpoint off | [`bootstrap.yaml`](infra/aws/bootstrap.yaml), [`test_site_qa_aws.py`](test/test_site_qa_aws.py), [`breaker.py`](endpoints/site-qa-aws/breaker.py) |
+| The safety checks are portable: both clouds run the same request checks and output filter | [`chat_core.py`](endpoints/chat/chat_core.py), [`output_guard.py`](scripts/output_guard.py) |
+| Dev and prod in Terraform with keyless sign-in, each refused on the other's resources, and prod deploys need an approval | [`prod-role.yaml`](infra/aws/prod-role.yaml), [`site-qa-aws.yml`](.github/workflows/site-qa-aws.yml) |
+
+![Site Q&A on AWS architecture in four stages: 01 a demo page with no uploads and an invisible Cloudflare Turnstile check; 02 an AWS Lambda endpoint that checks the origin, token and request, applies question limits and spending caps, then searches and asks the model; 03 Amazon Bedrock, where a Knowledge Base on S3 Vectors finds the closest passages, Amazon Ergo 1.0 answers from them and Bedrock Guardrails screens each question; 04 an output filter in code, a plain-text answer, logging without the question text and a kill switch, plus testing, deploy and cost bars](docs/site-qa-aws/architecture.png)
+
+Source: [`docs/site-qa-aws/architecture.html`](docs/site-qa-aws/architecture.html) (self-contained SVG; render at 1920x1080, scale 2, with any headless browser). The full write-up is the Insight [Rebuilding this site's AI assistant on Amazon Bedrock](https://applied-ai-center.com/insights/ai-agent-amazon-bedrock-vs-azure/).
+
+Details: [infrastructure and one-time setup](infra/aws/README.md)
+
 ## Environment guardrails
 
-Both agents live in a subscription and tenant that were audited and hardened first: subscription-wide budget and Azure Policy (allowed regions, blocked big-ticket resource types) in [`infra/subscription/guardrails.bicep`](infra/subscription/guardrails.bicep), passkeys and an emergency access account, no user consent to apps, branch rulesets, and DNS records that stop anyone sending email as the domain. The audit, the nine gaps and what each fix does and does not stop are in the Insight [Hardening a cloud environment before building AI agents](https://applied-ai-center.com/insights/hardening-cloud-environment-for-ai/).
+The Azure agents live in a subscription and tenant that were audited and hardened first: subscription-wide budget and Azure Policy (allowed regions, blocked big-ticket resource types) in [`infra/subscription/guardrails.bicep`](infra/subscription/guardrails.bicep), passkeys and an emergency access account, no user consent to apps, branch rulesets, and DNS records that stop anyone sending email as the domain. The audit, the nine gaps and what each fix does and does not stop are in the Insight [Hardening a cloud environment before building AI agents](https://applied-ai-center.com/insights/hardening-cloud-environment-for-ai/).
 
 ![Hardened environment in four parts: 01 sign-in (one admin with a passkey, an emergency access account on hardware keys, tenant settings locked before test users exist), 02 Azure subscription (subscription-wide budget and policies deployed after a what-if, one resource group per project with scoped deploy identities), 03 code (GitHub rulesets, OIDC deploys with no stored keys, secret and code scanning), 04 domain and email (SPF, DMARC, DKIM and null MX so spoofed mail is rejected), plus how it was found and what it can't stop](docs/environment/architecture.png)
 
@@ -84,15 +103,15 @@ Source: [`docs/environment/architecture.html`](docs/environment/architecture.htm
 |---|---|
 | `agents/` | Agent definitions (model, instructions, knowledge, limits, input/output boundaries) and test questions |
 | `endpoints/chat/` | The site assistant's public chat endpoint (Azure Functions, Python) |
-| `endpoints/site-qa-aws/`, `agents/site-qa-aws/`, `infra/aws/` | Site Q&A (AWS): the site assistant's job on Amazon Bedrock with search, for a like-for-like comparison ([setup](infra/aws/README.md)) |
+| `endpoints/site-qa-aws/`, `agents/site-qa-aws/`, `infra/aws/` | Site Q&A (AWS): the site assistant's job on Amazon Bedrock with search, ([setup](infra/aws/README.md)) |
 | `endpoints/p2p-bot/` | Procurement Q&A (Azure): Microsoft 365 Agents SDK on Azure Functions |
 | `endpoints/p2p-mcp/` | The shared procurement tools as an MCP server (used by Procurement Q&A (Copilot Studio)) |
 | `copilot-studio/procurement-qa/` | Procurement Q&A (Copilot Studio): setup guide, instructions, connector definition |
 | `evals/` | Platform-neutral eval harness: shared questions, scorer, one adapter per platform |
 | `demo-data/procure-to-pay/` | Seeded demo company: SQL data, SharePoint documents, personas, answer key |
-| `infra/` | Bicep for the site assistant (dev and prod); `infra/p2p/` for Procurement Q&A (Azure); `infra/subscription/` for subscription-wide guardrails |
+| `infra/` | Bicep for the site assistant (dev and prod); `infra/aws/` is Terraform for Site Q&A (AWS); `infra/p2p/` for Procurement Q&A (Azure); `infra/subscription/` for subscription-wide guardrails |
 | `scripts/` | Knowledge pack builder, eval scorecard, output guard, agent publishing |
-| `test/` | Unit and integration tests for both agents |
+| `test/` | Unit and integration tests for every agent |
 | `.github/workflows/` | PR checks, evals, deploys, daily and weekly health checks; all keyless (OIDC) |
 
 ## Run the tests
@@ -103,4 +122,4 @@ git clone https://github.com/unowho13/ROICalculator site-src
 python3 -m unittest discover -s test -p 'test_*.py'         # everything, including the site assistant
 ```
 
-Everything here runs in a demo Microsoft 365 tenant with fictional data. Tenant, app and resource names appear in the code because they are identifiers, not secrets: access needs a sign-in with MFA. The site assistant moved here from the site repo on 2026-12-10; its earlier history is in [ROICalculator](https://github.com/unowho13/ROICalculator).
+The internal agents run in a demo Microsoft 365 tenant with fictional data. Tenant, app and resource names appear in the code because they are identifiers, not secrets: access needs a sign-in with MFA. The site assistant moved here from the site repo on 2026-12-10; its earlier history is in [ROICalculator](https://github.com/unowho13/ROICalculator).
