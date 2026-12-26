@@ -34,7 +34,7 @@ on:
         options: [pack, search]
         default: pack
       smoke:
-        description: "Comparison: only 5 questions, to prove the setup works (can run beside a long run)"
+        description: "Comparison: only 14 questions, to prove the setup works (can run beside a long run)"
         type: boolean
         default: false
       content_ref:
@@ -223,7 +223,7 @@ jobs:
           mkdir -p results
           case "$PART" in
             uncached) extra="--uncached --only q02,q04,q06,q08,q10,q12,q14,q16,q18,q20,q22,q24,q26,q28,q30,q32,q34,q36,q38,q68" ;;
-            smoke)    extra="--only q14,q26,q45,q49,s13" ;;
+            smoke)    extra="--only q09,q14,q18,q26,q29,q32,q33,q36,q45,q49,q59,s02,s07,s13" ;;
             broad-*)  extra="--questions evals/broad.jsonl" ;;
             joel-*)   extra="--questions evals/about-joel.jsonl" ;;
             *)        extra="" ;;

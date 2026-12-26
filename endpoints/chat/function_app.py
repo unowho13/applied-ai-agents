@@ -150,17 +150,27 @@ def _guard():
     if "guard" not in _cache:
         tpl = _template()
         hosts = [h.strip() for h in os.environ.get("ALLOWED_LINK_HOSTS", "applied-ai-center.com").split(",")]
-        _cache["guard"] = output_guard.OutputGuard(tpl, link_hosts=hosts)
+        _cache["guard"] = output_guard.OutputGuard(tpl, link_hosts=hosts, pages=output_guard.known_pages(_pack()))
     return _cache["guard"].apply
+
+
+def _pack():
+    """The full knowledge pack, shipped in both modes: what the reply's prices and links are checked against."""
+    if "pack" not in _cache:
+        path = os.path.join(HERE, "knowledge.md")
+        text = ""
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        _cache["pack"] = text
+    return _cache["pack"]
 
 
 def _known_dollars():
     """Dollar figures in the built instructions (model prices in the knowledge pack): a scenario answer may quote them."""
     if "known" not in _cache:
         import scenario
-        path = os.path.join(HERE, "knowledge.md")
-        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-        _cache["known"] = tuple(scenario.known_dollars(text))
+        _cache["known"] = tuple(scenario.known_dollars(_pack()))
     return _cache["known"]
 
 

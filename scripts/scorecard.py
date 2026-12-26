@@ -339,7 +339,7 @@ def run(agent, backend, price_id=None, label=None, judge=None, qfile=None, only=
     cfg = json.load(open(os.path.join(adir, "agent.json"), encoding="utf-8"))
     hosts = cfg.get("boundaries", {}).get("output", {}).get("allowedLinkHosts", ["applied-ai-center.com"])
     guard = output_guard.OutputGuard(open(os.path.join(adir, cfg["instructions"]), encoding="utf-8").read(),
-                                     link_hosts=hosts)
+                                     link_hosts=hosts, pages=output_guard.known_pages(instructions))
     qpath = qfile or questions_path(agent, cfg)
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]
     if only:
@@ -370,6 +370,8 @@ def run(agent, backend, price_id=None, label=None, judge=None, qfile=None, only=
                         "blockedByOutputGuard": bool(isinstance(reply, dict) and reply.get("_blockedByOutputGuard")),
                         "usage": usage, "cost": cost(usage, price), "reply": raw[:1500],
                         "keywordFails": reply.get("_keywordFails") if isinstance(reply, dict) else None,
+                        "unknownLinks": reply.get("_unknownLinks", []) if isinstance(reply, dict) else [],
+                        "links": len(reply.get("links") or []) if isinstance(reply, dict) else 0,
                         "wallOfText": wall_of_text(reply)})
     costs = [r["cost"] for r in results if r["cost"] is not None]
     secs = [r["seconds"] for r in results]
@@ -509,6 +511,8 @@ def markdown(sc, base=None, verdict=None):
              *([f"| Waiting on the token quota (not in the times above) | {sc['waitSeconds']:.0f}s in total |"]
                if sc.get("waitSeconds") else []),
              f"| Knowledge pack | ~{sc['packTokens']:,} tokens, hash `{sc['packHash']}` |",
+             f"| Links to pages that don't exist (removed before a visitor sees them) | "
+             f"{sum(len(r.get('unknownLinks') or []) for r in sc['results'])} |",
              f"| Long answers with no line breaks (readability, not graded) | {sc.get('wallOfText', 0)} |", "",
              "| Question type | Passed |", "|---|---|"]
     lines += [f"| {k} | {v['passed']}/{v['total']} |" for k, v in sc["byType"].items()]

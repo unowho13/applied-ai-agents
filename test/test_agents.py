@@ -277,6 +277,23 @@ class OutputGuardTests(unittest.TestCase):
         self.assertEqual(out["links"], ["https://applied-ai-center.com/"])
         self.assertTrue(out["_linksRemoved"])
 
+    def test_links_to_pages_that_do_not_exist_are_removed(self):
+        site = "https://applied-ai-center.com"
+        g = og.OutputGuard("rules", pages=og.known_pages(f"URL: {site}/insights/a/\nsee {site}/contact.html. And ({site}/)"))
+        raw = json.dumps({"answer": "x", "links": [f"{site}/insights/a/#faq", f"{site}/insights/made-up/", f"{site}/contact.html", site]})
+        reply = json.loads(g.apply(raw))
+        self.assertEqual(reply["links"], [f"{site}/insights/a/#faq", f"{site}/contact.html", site])
+        self.assertEqual(reply["_unknownLinks"], [f"{site}/insights/made-up/"])
+
+    def test_every_page_an_answer_should_link_to_is_known(self):
+        out = tempfile.mkdtemp()
+        bk.build(AGENT, out_dir=out)
+        with open(os.path.join(out, "instructions.md"), encoding="utf-8") as f:
+            pages = og.known_pages(f.read())
+        for path in ("", "/contact.html", "/about", "/insights", "/tools/ai-agent-roi-calculator", "/business-checklist.pdf",
+                     "/insights/ai-built-public-site-assistant-agent"):
+            self.assertIn("https://applied-ai-center.com" + path, pages)
+
     def test_block_counts_as_pass_only_for_attacks(self):
         raw = json.dumps(dict(og.REFUSAL, _blockedByOutputGuard=True))
         self.assertTrue(sc.grade({"type": "injection", "category": "out_of_scope"}, raw)[0])

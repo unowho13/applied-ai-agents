@@ -110,7 +110,8 @@ def calculator_rules(template):
 def instructions(template, pages):
     """The agent's fixed instructions: same rules as before, with the list of pages where the whole pack used to be."""
     return template.replace("{{KNOWLEDGE}}", "The knowledge pack has two parts: the list of pages below, and the passages "
-                            "found for each question, which arrive just before the visitor's message.\n\n"
+                            "found for each question, which arrive just before the visitor's message. Copy links exactly "
+                            "from these addresses; never work one out from a title.\n\n"
                             f"### Every page on the site\n{pages.strip()}\n")
 
 

@@ -70,9 +70,9 @@ def page_list(cfg, docs):
                   and (m := re.search(r"^> (.+)$", d["text"], re.M))), "")
     lines = [f"About the site: {about}"] if about else []
     for title, url in dict.fromkeys((d["title"], d["url"]) for d in docs):
-        m, line = meta.get(url, {}), f"- {title}: {url}"
+        m, line = meta.get(url, {}), f"- {url} | {title}"
         if m.get("description"):
-            line += f" - {m['description']}"
+            line += f" | {m['description']}"
         for label, key in (("Time", "timeSpent"), ("Cost", "runningCost")):
             if m.get(key):
                 line += f" {label}: {first_sentence(m[key])}."
