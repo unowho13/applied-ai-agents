@@ -2,7 +2,7 @@
 
 The site assistant's job rebuilt on Amazon Bedrock, to compare the two platforms on the same instructions and the same
 82 test questions. Difference by design: Azure sends the whole site with every question; this one searches the site and
-sends about twelve passages. Status: in dev since 2026-12-25, with Amazon Ergo 1.0; prod is set up below.
+sends about twelve passages. Status: [live](https://applied-ai-center.com/demos/aws-site-qa/) since 2026-12-26, with Amazon Ergo 1.0.
 
 | Piece | Service | Cost with no visitors |
 |---|---|---|
