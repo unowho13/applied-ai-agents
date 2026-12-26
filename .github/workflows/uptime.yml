@@ -61,7 +61,7 @@ jobs:
           title="Agent endpoint is down"
           num=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100" --jq ".[] | select(.title==\"$title\") | .number" | head -1)
           if [ -s findings.md ]; then
-            body="$(printf 'Found by the hourly uptime check (%s UTC):\n\n%s\n\nFirst step: run **Deploy chat** for prod (an infra apply wipes the app settings). See agents/RUNBOOK.md.' "$(date -u '+%F %H:%M')" "$(cat findings.md)")"
+            body="$(printf 'Found by the hourly uptime check (%s UTC):\n\n%s\n\nFirst step: run **Deploy chat** for prod (an infra apply wipes the app settings). For site-qa-aws: run **Site Q&A (AWS)**, env prod, action deploy. See agents/RUNBOOK.md.' "$(date -u '+%F %H:%M')" "$(cat findings.md)")"
             if [ -n "$num" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/$num" -f body="$body" >/dev/null
             else gh api -X POST "repos/${{ github.repository }}/issues" -f title="$title" -f body="$body" -f 'assignees[]=unowho13' >/dev/null; fi
             exit 1
