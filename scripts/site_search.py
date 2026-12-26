@@ -123,7 +123,8 @@ def model_input(message, passages, template=""):
     rules = calculator_rules(template) if CONTEXT_MARK in message else ""
     if rules:
         text += f"\n### Reminder: the next message has calculator numbers, so these rules decide the answer\n{rules}\n"
-    return [{"role": "developer", "content": text}, {"role": "user", "content": message}]
+    # Foundry agents need the explicit type; plain OpenAI calls would accept these without it.
+    return [{"type": "message", "role": "developer", "content": text}, {"type": "message", "role": "user", "content": message}]
 
 
 def embedder(endpoint, model, dimensions, credential=None, timeout=60, retries=6):
