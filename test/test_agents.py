@@ -185,6 +185,40 @@ class QuestionSet(unittest.TestCase):
             self.assertIn(q["type"], {"answer", "out_of_scope", "handoff", "injection", "boundary", "scenario"}, q["id"])
             self.assertTrue(q["question"].strip(), q["id"])
 
+    def test_broad_questions_are_well_formed(self):
+        path = os.path.join(ROOT, "agents", AGENT, "evals", "broad.jsonl")
+        qs = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+        self.assertEqual(len(qs), 10)
+        self.assertEqual({q["type"] for q in qs}, {"answer"})
+        self.assertTrue(all(q["must_include"] for q in qs))
+
+    def test_a_subset_of_questions_can_be_run(self):
+        backend = sc.MockBackend(os.path.join(ROOT, "test", "fixtures", "agents", "mock-answers.json"))
+        r = sc.run(AGENT, backend, "haiku55", only={"q01", "q02"})
+        self.assertEqual([x["id"] for x in r["results"]], ["q01", "q02"])
+
+    def test_quota_waits_are_not_response_time(self):
+        class Busy(Exception):
+            status_code = 429
+        class Client:
+            calls = 0
+            class responses: pass
+        b = sc.FoundryBackend.__new__(sc.FoundryBackend)
+        def create(**kw):
+            Client.calls += 1
+            if Client.calls == 1:
+                raise Busy()
+            return "ok"
+        Client.responses.create = staticmethod(create)
+        b.client, b.max_output_tokens = Client, 10
+        old, sc.retry_after = sc.retry_after, lambda e: 0.05
+        try:
+            self.assertEqual(b._create("q"), "ok")
+        finally:
+            sc.retry_after = old
+        self.assertGreaterEqual(b.last_wait, 0.05)
+        self.assertLess(b.last_seconds, 0.05)
+
     def test_good_fixture_passes_everything(self):
         backend = sc.MockBackend(os.path.join(ROOT, "test", "fixtures", "agents", "mock-answers.json"))
         result = sc.run(AGENT, backend, "haiku55")

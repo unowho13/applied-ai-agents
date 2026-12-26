@@ -24,6 +24,13 @@ on:
         description: Grade answers with the AI judge (adds a few cents)
         type: boolean
         default: true
+      comparison:
+        description: "Before/after comparison: 3 full runs, 3 broad-question runs and 20 uncached questions, on frozen content"
+        type: boolean
+        default: false
+      content_ref:
+        description: "Comparison: site commit to freeze the content at (full SHA)"
+        default: "a5da371d64e262c77af727890280a0f00f05e528"
   push:
     branches: [main]
     paths:
@@ -47,6 +54,7 @@ concurrency:
 
 jobs:
   eval:
+    if: ${{ !inputs.comparison }}
     runs-on: ubuntu-latest
     environment: agents-dev
     timeout-minutes: 90
@@ -162,3 +170,62 @@ jobs:
           done
           echo "Site content changed and the evals passed: dev deploy started, prod deploy waiting for approval." >> "$GITHUB_STEP_SUMMARY"
 
+  # Before/after comparison for the move to search (#91). One job at a time: they share one tokens-per-minute quota.
+  # Every job uses the same frozen site content, model, questions and grader. Each signs in again, because the
+  # GitHub sign-in to Azure doesn't outlast a long run.
+  comparison:
+    if: ${{ inputs.comparison }}
+    runs-on: ubuntu-latest
+    environment: agents-dev
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [uncached, broad-1, full-1, broad-2, full-2, broad-3, full-3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the frozen site content
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: unowho13/ROICalculator
+          ref: ${{ inputs.content_ref }}
+          path: site-src
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
+      - name: Sign in to Azure (OIDC, no secret)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Ask and grade
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -u -o pipefail
+          mkdir -p results
+          case "$PART" in
+            uncached) extra="--uncached --only q02,q04,q06,q08,q10,q12,q14,q16,q18,q20,q22,q24,q26,q28,q30,q32,q34,q36,q38,q68" ;;
+            broad-*)  extra="--questions evals/broad.jsonl" ;;
+            *)        extra="" ;;
+          esac
+          python3 scripts/scorecard.py site-assistant --backend foundry --env dev --deployment gpt-4.1-mini \
+            --judge $extra --label "$PART" --out "results/$PART.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          # One line per question in the log, the only place later analysis can read it from.
+          python3 - "results/$PART.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          print("RUN", json.dumps({k: v for k, v in d.items() if k != "results"}))
+          for r in d["results"]:
+              print("Q", json.dumps(r, ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: comparison-${{ matrix.part }}
+          path: results/
+          retention-days: 90
