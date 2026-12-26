@@ -186,11 +186,12 @@ class QuestionSet(unittest.TestCase):
             self.assertTrue(q["question"].strip(), q["id"])
 
     def test_broad_questions_are_well_formed(self):
-        path = os.path.join(ROOT, "agents", AGENT, "evals", "broad.jsonl")
-        qs = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
-        self.assertEqual(len(qs), 10)
-        self.assertEqual({q["type"] for q in qs}, {"answer"})
-        self.assertTrue(all(q["must_include"] for q in qs))
+        for name in ("broad.jsonl", "about-joel.jsonl"):
+            with open(os.path.join(ROOT, "agents", AGENT, "evals", name), encoding="utf-8") as f:
+                qs = [json.loads(l) for l in f if l.strip()]
+            self.assertEqual(len({q["id"] for q in qs}), 10, name)
+            self.assertEqual({q["type"] for q in qs}, {"answer"}, name)
+            self.assertTrue(all(q["must_include"] for q in qs), name)
 
     def test_a_subset_of_questions_can_be_run(self):
         backend = sc.MockBackend(os.path.join(ROOT, "test", "fixtures", "agents", "mock-answers.json"))

@@ -25,7 +25,7 @@ on:
         type: boolean
         default: true
       comparison:
-        description: "Before/after comparison: 3 full runs, 3 broad-question runs and 20 uncached questions, on frozen content"
+        description: "Before/after comparison: 3 full runs, 3 runs each of the broad and about-Joel questions, and 20 uncached questions, on frozen content"
         type: boolean
         default: false
       content_ref:
@@ -182,7 +182,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        part: [uncached, broad-1, full-1, broad-2, full-2, broad-3, full-3]
+        part: [uncached, broad-1, joel-1, full-1, broad-2, joel-2, full-2, broad-3, joel-3, full-3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out the frozen site content
@@ -211,6 +211,7 @@ jobs:
           case "$PART" in
             uncached) extra="--uncached --only q02,q04,q06,q08,q10,q12,q14,q16,q18,q20,q22,q24,q26,q28,q30,q32,q34,q36,q38,q68" ;;
             broad-*)  extra="--questions evals/broad.jsonl" ;;
+            joel-*)   extra="--questions evals/about-joel.jsonl" ;;
             *)        extra="" ;;
           esac
           python3 scripts/scorecard.py site-assistant --backend foundry --env dev --deployment gpt-4.1-mini \
