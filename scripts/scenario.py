@@ -53,6 +53,14 @@ def _numbers(d, keys, where):
     return {k: _num(d[k], f"{where}.{k}", nullable=(k == "paybackMonths")) for k in keys if k in d}
 
 
+def _pays_back(numbers, horizon):
+    """Adds paysBackWithinHorizon. Comparing the two numbers was left to the model, which sometimes said a 14-month
+    payback misses a 24-month horizon."""
+    if "paybackMonths" in numbers and horizon is not None:
+        months = numbers["paybackMonths"]
+        numbers["paysBackWithinHorizon"] = months is not None and months <= horizon
+
+
 def load_names(pricing):
     """Display names for platform and model ids, from the site's pricing.json (never from the visitor)."""
     names = {"copilot-credits": "Copilot Credits", "none": "no model"}
@@ -133,6 +141,10 @@ def validate(ctx, names=None):
         c |= _numbers({k: v for k, v in a.items() if k not in extra}, alt_keys, f"alternatives[{i}]")
         clean.append(c)
     out["alternatives"] = clean
+    if page == "roi":
+        horizon = out["current"].get("horizonMonths")
+        for numbers in [out["current"], *clean]:
+            _pays_back(numbers, horizon)
     return out
 
 
@@ -188,6 +200,7 @@ def known_dollars(text):
 
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"(*])")
+_URL_AFTER_COLON = re.compile(r"\s*\b(?:at|here|on)\s*:\s*https?://\S+", re.I)  # "find it at: https://..."
 _BARE_URL = re.compile(r"\s*(?:at|on|see)?\s*https?://\S+", re.I)
 
 
@@ -195,7 +208,8 @@ def tidy(answer):
     """Makes a reply easy to scan whatever the model did: drops bare URLs from the text (the links field covers
     them) and, when a long answer has no line breaks, splits it into paragraphs of two sentences."""
     original = str(answer or "").replace("\\n", "\n")  # a model sometimes double-escapes line breaks
-    text = _BARE_URL.sub("", original).strip()
+    text = _URL_AFTER_COLON.sub(" in the links below", original)
+    text = _BARE_URL.sub("", text).strip()
     text = re.sub(r"\s+([.,;:])", r"\1", text)
     if text != original.strip() and text and text[-1] not in ".!?)*":
         text += "."

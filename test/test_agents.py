@@ -330,6 +330,24 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(names["copilot-credits"], "Copilot Credits")
         self.assertEqual(names["haiku55"], "Claude Haiku 5.5")
 
+    def test_payback_is_compared_in_code(self):
+        import scenario as sn
+        def ctx(months, **extra):
+            return sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time", "actions": ["qa"],
+                                "current": {"paybackMonths": months, "horizonMonths": 24}, **extra})
+        for months, want in ((14, True), (24, True), (29, False), (None, False)):
+            self.assertIs(ctx(months)["current"]["paysBackWithinHorizon"], want)
+        alt = {"kind": "recommended_model", "platform": "foundry", "model": "haiku55", "paybackMonths": 30}
+        self.assertIs(ctx(14, alternatives=[alt])["alternatives"][0]["paysBackWithinHorizon"], False)
+        with self.assertRaises(sn.BadContext):  # a visitor can't send the flag
+            sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time",
+                         "current": {"paybackMonths": 30, "horizonMonths": 24, "paysBackWithinHorizon": True}})
+
+    def test_address_after_a_colon_leaves_a_whole_sentence(self):
+        import scenario as sn
+        self.assertEqual(sn.tidy("That article is at: https://applied-ai-center.com/insights/a/."),
+                         "That article is in the links below.")
+
     def test_project_context(self):
         import scenario as sn
         c = sn.validate({"page": "project", "buildTypes": ["qa"], "current": {"hours": 673, "buildCost": 63407, "weeks": 5.2},
