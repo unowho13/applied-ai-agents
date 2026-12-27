@@ -332,7 +332,7 @@ def pct(values, p):
     return s[min(len(s) - 1, int(round(p / 100 * (len(s) - 1))))]
 
 
-def run(agent, backend, price_id=None, label=None, judge=None, qfile=None, only=()):
+def run(agent, backend, price_id=None, label=None, judge=None, qfile=None, only=(), repeat=1):
     adir = os.path.join(ROOT, "agents", agent)
     report = build_knowledge.build(agent)
     instructions = open(os.path.join(adir, "build", "instructions.md"), encoding="utf-8").read()
@@ -344,6 +344,7 @@ def run(agent, backend, price_id=None, label=None, judge=None, qfile=None, only=
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]
     if only:
         questions = [q for q in questions if q["id"] in only]
+    questions = questions * repeat
     qhash = questions_hash(qpath)
     known = scenario.known_dollars(instructions)
     price = price_for(price_id) if price_id else None
@@ -563,6 +564,7 @@ if __name__ == "__main__":
     ap.add_argument("--questions", help="another question file, such as evals/broad.jsonl (relative to the agent's folder); "
                                         "the acceptance rule is skipped, because it belongs to the main set")
     ap.add_argument("--only", default="", help="question ids, comma separated (also skips the acceptance rule)")
+    ap.add_argument("--repeat", type=int, default=1, help="ask the questions this many times, to measure how often one fails")
     ap.add_argument("--knowledge", choices=["pack", "search"], help="foundry backend: send the whole pack, or search "
                                                                     "(default: agent.json search.mode for this environment)")
     ap.add_argument("--uncached", action="store_true", help="foundry backend: defeat prompt caching on every question")
@@ -621,7 +623,7 @@ if __name__ == "__main__":
             judge = Judge(endpoint, cfg["model"]["judge"]["deployment"])
     only = {i.strip() for i in a.only.split(",") if i.strip()}
     qfile = os.path.join(ROOT, "agents", a.agent, a.questions) if a.questions else None
-    sc = run(a.agent, backend, a.price_id, a.label or a.deployment, judge, qfile, only)
+    sc = run(a.agent, backend, a.price_id, a.label or a.deployment, judge, qfile, only, a.repeat)
     if a.backend == "foundry":
         sc["knowledge"], sc["searched"] = mode, backend.searched
         if backend.searched.get("keywords"):

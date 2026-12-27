@@ -19,7 +19,9 @@ class KnowledgePack(unittest.TestCase):
         cls.full = open(os.path.join(cls.tmp, "instructions.md"), encoding="utf-8").read()
 
     def test_within_budget(self):
-        self.assertFalse(self.report["overBudget"], self.report)
+        cfg = json.load(open(os.path.join(bk.ROOT, "agents", AGENT, "agent.json"), encoding="utf-8"))
+        if "pack" in cfg["search"]["mode"].values():  # with search everywhere, the pack is never sent
+            self.assertFalse(self.report["overBudget"], self.report)
 
     def test_every_insight_is_included(self):
         # A new Insight must reach the agent with no extra step.
@@ -329,6 +331,33 @@ class ScenarioTests(unittest.TestCase):
                                "models": [{"id": "haiku55", "name": "Claude Haiku 5.5"}]})
         self.assertEqual(names["copilot-credits"], "Copilot Credits")
         self.assertEqual(names["haiku55"], "Claude Haiku 5.5")
+
+    def test_payback_is_compared_in_code(self):
+        import scenario as sn
+        def ctx(months, **extra):
+            return sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time", "actions": ["qa"],
+                                "current": {"paybackMonths": months, "horizonMonths": 24}, **extra})
+        for months, want in ((14, True), (24, True), (29, False), (None, False)):
+            self.assertIs(ctx(months)["current"]["paysBackWithinHorizon"], want)
+        alt = {"kind": "recommended_model", "platform": "foundry", "model": "haiku55", "paybackMonths": 30}
+        self.assertIs(ctx(14, alternatives=[alt])["alternatives"][0]["paysBackWithinHorizon"], False)
+        with self.assertRaises(sn.BadContext):  # a visitor can't send the flag
+            sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time",
+                         "current": {"paybackMonths": 30, "horizonMonths": 24, "paysBackWithinHorizon": True}})
+
+    def test_roi_is_explained_in_code(self):
+        import scenario as sn
+        def meaning(roi):
+            return sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time", "actions": ["qa"],
+                                "current": {"roi": roi}})["current"]["roiMeaning"]
+        self.assertEqual(meaning(0.62), "a net gain: the value covers all costs, build included, plus 62% more")
+        self.assertEqual(meaning(-0.55), "a net loss: the value falls 55% short of all costs, build included")
+        self.assertIn("break-even", meaning(0))
+
+    def test_address_after_a_colon_leaves_a_whole_sentence(self):
+        import scenario as sn
+        self.assertEqual(sn.tidy("That article is at: https://applied-ai-center.com/insights/a/."),
+                         "That article is in the links below.")
 
     def test_project_context(self):
         import scenario as sn

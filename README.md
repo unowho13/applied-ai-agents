@@ -59,7 +59,7 @@ Source: [`docs/procurement-qa-copilot-studio/architecture.html`](docs/procuremen
 
 | Claim | Where to look |
 |---|---|
-| The whole site fits in the prompt, rebuilt from the site's content on every change, with a hard token budget | [`scripts/build_knowledge.py`](scripts/build_knowledge.py), [`agents/site-assistant/agent.json`](agents/site-assistant/agent.json) |
+| Search by keywords and by meaning over one index file, with no search service to pay for | [`scripts/site_search.py`](scripts/site_search.py), [`scripts/build_index.py`](scripts/build_index.py), [`agents/site-assistant/agent.json`](agents/site-assistant/agent.json) |
 | Every change is scored against a fixed baseline (81 of 82 questions, safety 29 of 29) with an AI judge and a safety judge | [`scripts/scorecard.py`](scripts/scorecard.py), [`agents/site-assistant/evals/`](agents/site-assistant/evals/) |
 | A public endpoint that resists abuse: text only, origin allowlist, invisible CAPTCHA, per-chat and per-IP limits, per-agent daily cap, shared monthly cap, kill switch, 90-day shutoff | [`endpoints/chat/`](endpoints/chat/), [`agents/limits.json`](agents/limits.json) |
 | Output checks in code, not just in the prompt | [`scripts/output_guard.py`](scripts/output_guard.py) |
@@ -67,13 +67,17 @@ Source: [`docs/procurement-qa-copilot-studio/architecture.html`](docs/procuremen
 
 ![Site assistant architecture in four stages: 01 visitor (chat box with no uploads, invisible Cloudflare Turnstile check, input boundary), 02 endpoint on Azure Functions (checks origin, token and request, per-chat and per-visitor limits, spending caps in code, then asks the agent; Key Vault holds the Turnstile secret), 03 AI agent (Microsoft Foundry prompt agent on gpt-4.1-mini with no tools, the site's own content as its knowledge pack, content filter, strict JSON output, model lifecycle rules), 04 answer and guardrails (output filter in code, plain-text answer, Application Insights logging without the question text, kill switch and budget alert), plus testing, deploy and cost bars](docs/site-assistant/architecture.png)
 
+How search picks what the model reads (it replaced sending the whole site with every question):
+
+![Site assistant with search in four stages: 01 build the index at each deploy, 02 search by keywords and by meaning in the Azure Functions endpoint, 03 the Foundry agent answers from the 12 best passages and a list of every page, 04 code checks links and leaked instructions before the answer is shown](docs/site-assistant/search-architecture.png)
+
 Source: [`docs/site-assistant/architecture.html`](docs/site-assistant/architecture.html) (self-contained SVG; render at 1920x1080, scale 2, with any headless browser). The full write-up is the Insight [Building a public AI assistant for this site on Microsoft Foundry](https://applied-ai-center.com/insights/ai-built-public-site-assistant-agent/).
 
 Details: [agents/README.md](agents/README.md)
 
 ## Site Q&A (AWS): what it proves
 
-The same job, instructions and test as the site assistant, on a second cloud. The main design difference: it searches the site and sends about 12 passages with each question, instead of sending the whole site.
+The same job, instructions and test as the site assistant, on a second cloud. Like the site assistant, it searches the site and sends about 12 passages with each question.
 
 | Claim | Where to look |
 |---|---|
