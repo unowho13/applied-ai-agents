@@ -53,12 +53,18 @@ def _numbers(d, keys, where):
     return {k: _num(d[k], f"{where}.{k}", nullable=(k == "paybackMonths")) for k in keys if k in d}
 
 
-def _pays_back(numbers, horizon):
-    """Adds paysBackWithinHorizon. Comparing the two numbers was left to the model, which sometimes said a 14-month
-    payback misses a 24-month horizon."""
+def _explain(numbers, horizon):
+    """Adds what the ROI and payback mean, in words. Left to the model, a 14-month payback sometimes "missed" a
+    24-month horizon, and an ROI of 0.62 (62% more than everything spent) was read as getting only 62% back."""
     if "paybackMonths" in numbers and horizon is not None:
         months = numbers["paybackMonths"]
         numbers["paysBackWithinHorizon"] = months is not None and months <= horizon
+    roi = numbers.get("roi")
+    if roi is not None:
+        size = f"{abs(roi):.0%}"
+        numbers["roiMeaning"] = (f"a net gain: the value covers all costs, build included, plus {size} more" if roi > 0 else
+                                 f"a net loss: the value falls {size} short of all costs, build included" if roi < 0 else
+                                 "break-even: the value equals all costs, build included")
 
 
 def load_names(pricing):
@@ -144,7 +150,7 @@ def validate(ctx, names=None):
     if page == "roi":
         horizon = out["current"].get("horizonMonths")
         for numbers in [out["current"], *clean]:
-            _pays_back(numbers, horizon)
+            _explain(numbers, horizon)
     return out
 
 

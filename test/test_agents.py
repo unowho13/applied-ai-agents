@@ -345,6 +345,15 @@ class ScenarioTests(unittest.TestCase):
             sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time",
                          "current": {"paybackMonths": 30, "horizonMonths": 24, "paysBackWithinHorizon": True}})
 
+    def test_roi_is_explained_in_code(self):
+        import scenario as sn
+        def meaning(roi):
+            return sn.validate({"page": "roi", "platform": "foundry", "model": "haiku55", "mode": "time", "actions": ["qa"],
+                                "current": {"roi": roi}})["current"]["roiMeaning"]
+        self.assertEqual(meaning(0.62), "a net gain: the value covers all costs, build included, plus 62% more")
+        self.assertEqual(meaning(-0.55), "a net loss: the value falls 55% short of all costs, build included")
+        self.assertIn("break-even", meaning(0))
+
     def test_address_after_a_colon_leaves_a_whole_sentence(self):
         import scenario as sn
         self.assertEqual(sn.tidy("That article is at: https://applied-ai-center.com/insights/a/."),
