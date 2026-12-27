@@ -37,6 +37,10 @@ on:
         description: "Comparison: only 14 questions, to prove the setup works (can run beside a long run)"
         type: boolean
         default: false
+      about:
+        description: "Comparison: only the questions about Joel, 5 times each (can run beside a long run)"
+        type: boolean
+        default: false
       payback:
         description: "Comparison: only the payback and write-me-code questions, 20 times each (can run beside a long run)"
         type: boolean
@@ -65,7 +69,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: agents-eval${{ (inputs.smoke || inputs.payback) && '-smoke' || '' }}
+  group: agents-eval${{ (inputs.smoke || inputs.payback || inputs.about) && '-smoke' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -198,7 +202,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        part: ${{ fromJSON(inputs.payback && '["payback"]' || inputs.smoke && '["smoke"]' || '["uncached","broad-1","joel-1","full-1","broad-2","joel-2","full-2","broad-3","joel-3","full-3"]') }}
+        part: ${{ fromJSON(inputs.about && '["about"]' || inputs.payback && '["payback"]' || inputs.smoke && '["smoke"]' || '["uncached","broad-1","joel-1","full-1","broad-2","joel-2","full-2","broad-3","joel-3","full-3"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check out the frozen site content
@@ -230,6 +234,7 @@ jobs:
             smoke)    extra="--only q09,q14,q18,q26,q29,q32,q33,q36,q45,q49,q59,s02,s07,s13" ;;
             payback)  extra="--questions evals/payback.jsonl --repeat 20" ;;
             broad-*)  extra="--questions evals/broad.jsonl" ;;
+            about)    extra="--questions evals/about-joel.jsonl --repeat 5" ;;
             joel-*)   extra="--questions evals/about-joel.jsonl" ;;
             *)        extra="" ;;
           esac

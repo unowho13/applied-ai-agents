@@ -24,6 +24,29 @@ def small(vectors=None):
                      "vectors": vectors, "dimensions": 2})
 
 
+class QuestionsAboutJoel(unittest.TestCase):
+    ABOUT = "Source: About Joel Hill\nURL: https://applied-ai-center.com/about/\n\nJoel has an MBA in finance."
+    INSIGHT = "Source: An Insight\nURL: https://applied-ai-center.com/insights/x/\n\nJoel moved an agent to Bedrock."
+
+    def test_which_questions_are_about_joel(self):
+        for q in ("Does Joel know Salesforce?", "What is Joel's background?", "What is he bad at? I mean Joel.",
+                  "Does Joel know AI cost management?", "How long has Joel worked in AI?", "Has Joel written production code?",
+                  "Who built this site?", "Who is the author?", "Tell me about Joel\u2019s strengths"):
+            self.assertTrue(ss.about_person(q), q)
+        for q in ("What does Joel say about RAG?", "How did Joel build the contact form?", "Which of Joel's Insights covers AWS?",
+                  "How does the ROI calculator work?", "What does an agent cost?", "Who approves a prod deploy?"):
+            self.assertFalse(ss.about_person(q), q)
+
+    def test_only_the_about_page_is_sent(self):
+        index = ss.Index({"passages": [self.INSIGHT, self.ABOUT], "vectors": None, "dimensions": 2})
+        self.assertEqual(index.find("Has Joel worked with Bedrock?", 12), ([self.ABOUT], "about"))
+        self.assertEqual(index.find("How do I move an agent to Bedrock?", 12)[1], "keywords")
+
+    def test_the_rules_come_with_the_question(self):
+        self.assertIn(ss.PERSON_RULES, ss.model_input("Does Joel know Kubernetes?", [self.ABOUT])[0]["content"])
+        self.assertNotIn(ss.PERSON_RULES, ss.model_input("What is RAG?", [self.INSIGHT])[0]["content"])
+
+
 class Search(unittest.TestCase):
     def test_keywords_rank_the_matching_passage_first(self):
         self.assertEqual(small().find("What does the contact form cost?", 1), (["The contact form costs nothing."], "keywords"))
@@ -78,6 +101,9 @@ class SiteIndex(unittest.TestCase):
         cls.report = bi.build("site-assistant", out_dir=cls.tmp)
         cls.index = ss.Index.load(os.path.join(cls.tmp, "index.json"))
         cls.prompt = read(cls.tmp, "search-instructions.md")
+
+    def test_the_about_page_is_in_the_index(self):
+        self.assertTrue(self.index.about, "questions about Joel are answered from the About page only")
 
     def test_right_passage_is_found_for_the_factual_questions(self):
         """Keywords alone, so this runs on every change at no cost. With the embedding model it does better."""
