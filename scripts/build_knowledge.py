@@ -191,7 +191,11 @@ if __name__ == "__main__":
     a = ap.parse_args()
     r = build(a.agent)
     print(summary_md(r) if a.summary else json.dumps(r, indent=2))
-    if r["overBudget"]:
+    modes = json.load(open(os.path.join(ROOT, "agents", a.agent, "agent.json"), encoding="utf-8")).get("search", {}).get("mode", {})
+    if r["overBudget"] and modes and all(m == "search" for m in modes.values()):
+        print("Over budget, but every environment searches the content instead of sending it. Raise budgetTokens "
+              "before going back to the whole pack.", file=sys.stderr)
+    elif r["overBudget"]:
         print(f"Knowledge pack is over budget ({r['instructionTokens']:,} > {r['budgetTokens']:,} tokens). "
               "Trim a source or move this agent to search over documents.", file=sys.stderr)
         sys.exit(1)

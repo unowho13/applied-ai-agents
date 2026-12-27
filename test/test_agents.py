@@ -19,7 +19,9 @@ class KnowledgePack(unittest.TestCase):
         cls.full = open(os.path.join(cls.tmp, "instructions.md"), encoding="utf-8").read()
 
     def test_within_budget(self):
-        self.assertFalse(self.report["overBudget"], self.report)
+        cfg = json.load(open(os.path.join(bk.ROOT, "agents", AGENT, "agent.json"), encoding="utf-8"))
+        if "pack" in cfg["search"]["mode"].values():  # with search everywhere, the pack is never sent
+            self.assertFalse(self.report["overBudget"], self.report)
 
     def test_every_insight_is_included(self):
         # A new Insight must reach the agent with no extra step.

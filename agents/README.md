@@ -15,6 +15,10 @@ One folder per agent. Each agent is defined by files in this repo, so every chan
 
 The build fails if instructions plus pack go over `knowledge.budgetTokens`. That is deliberate: it is the signal to move the agent from "whole site in the prompt" to search over documents.
 
+## Search instead of the whole pack
+
+`search.mode` in `agent.json` says what each environment sends: `pack` (everything) or `search` (the 12 best passages plus a list of every page). `scripts/build_index.py` builds the index at each deploy and it ships with the endpoint, so there is no search service. Each mode has its own Foundry agent, so going back means changing the mode and deploying. With search everywhere, the token budget is reported but doesn't fail the build.
+
 ## From change to production
 
 | Stage | What happens | Who |
