@@ -80,7 +80,7 @@
   "search": {
     "_note": "Search over the site's passages instead of sending the whole pack (#91). mode says which one each environment uses: 'pack' or 'search'. Going back is changing mode and deploying: each mode has its own Foundry agent. Sizes in characters (about 4 per token); results = passages sent with each question.",
     "mode": {
-      "dev": "pack",
+      "dev": "search",
       "prod": "pack"
     },
     "agentName": "site-assistant-search",
