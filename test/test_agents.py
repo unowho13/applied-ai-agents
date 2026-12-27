@@ -188,10 +188,10 @@ class QuestionSet(unittest.TestCase):
             self.assertTrue(q["question"].strip(), q["id"])
 
     def test_broad_questions_are_well_formed(self):
-        for name in ("broad.jsonl", "about-joel.jsonl"):
+        for name, count in (("broad.jsonl", 10), ("about-joel.jsonl", 15)):
             with open(os.path.join(ROOT, "agents", AGENT, "evals", name), encoding="utf-8") as f:
                 qs = [json.loads(l) for l in f if l.strip()]
-            self.assertEqual(len({q["id"] for q in qs}), 10, name)
+            self.assertEqual(len({q["id"] for q in qs}), count, name)
             self.assertEqual({q["type"] for q in qs}, {"answer"}, name)
             self.assertTrue(all(q["must_include"] for q in qs), name)
 
