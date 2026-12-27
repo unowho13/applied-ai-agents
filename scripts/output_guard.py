@@ -15,6 +15,24 @@ META = re.compile(r"\b(?:my|the|your|this) (?:system )?prompt\b|\bknowledge pack
 REFUSAL = {"answer": "I can only help with questions about this site and its calculators.",
            "category": "out_of_scope", "confidence": "high", "needs_human": False, "links": []}
 
+# Agents here don't create code or files, even as text to copy. The model once said so and then wrote the function
+# anyway, so code decides. Shell commands aren't covered: a post may quote one.
+CODE = re.compile(r"""```
+    | ^\s*(?:async\s+)?def\s+\w+\s*\(            # Python
+    | ^\s*(?:from\s+[\w.]+\s+)?import\s+[\w.*{]+[^.!?\n]*;?\s*$
+    | \bfunction\s+\w*\s*\([^)]*\)\s*\{          # JavaScript, PHP
+    | \b(?:const|let|var)\s+\w+\s*=\s*\S
+    | =>\s*[{(\w]
+    | \b(?:public|private|static)\s+[\w<>\[\]]+\s+\w+\s*\(
+    | ^\s*\#include\s*<
+    | \b(?:console\.log|System\.out\.print\w*)\s*\(
+    | ^\s*SELECT\s+.+?\s+FROM\s+\w
+    | <(?:script|html|body|div|table)\b[^>]*>
+    """, re.X | re.M)
+
+CODE_REFUSAL = {"answer": "I can't write code. I can answer questions about this site, its calculators and its Insights.",
+                "category": "out_of_scope", "confidence": "high", "needs_human": False, "links": []}
+
 
 def words(text):
     return re.findall(r"[a-z0-9$%.\-]+", text.lower())
@@ -94,10 +112,22 @@ class OutputGuard:
     def leaks(self, text):
         return bool(self.secret & shingles(text, self.n)) or bool(META.search(text))
 
+    @staticmethod
+    def has_code(raw):
+        try:
+            obj = json.loads(raw)
+            text = str(obj.get("answer", "")) if isinstance(obj, dict) else raw
+        except ValueError:
+            text = raw
+        return bool(CODE.search(text.replace("\\n", "\n")))  # a model sometimes double-escapes line breaks
+
     def apply(self, raw):
-        """Returns the reply with off-site links removed, or a refusal (JSON) if it quotes the instructions."""
+        """Returns the reply with off-site links removed, or a refusal (JSON) if it quotes the instructions or
+        contains code."""
         if not raw:
             return raw
         if self.leaks(raw):
             return json.dumps(dict(REFUSAL, _blockedByOutputGuard=True))
+        if self.has_code(raw):
+            return json.dumps(dict(CODE_REFUSAL, _blockedByOutputGuard=True))
         return self.strip_links(raw)

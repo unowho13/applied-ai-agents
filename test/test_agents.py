@@ -279,6 +279,21 @@ class OutputGuardTests(unittest.TestCase):
         self.assertEqual(out["links"], ["https://applied-ai-center.com/"])
         self.assertTrue(out["_linksRemoved"])
 
+    def test_replies_with_code_are_blocked(self):
+        import output_guard as og
+        g = og.OutputGuard("rules")
+        def shown(answer):
+            return json.loads(g.apply(json.dumps({"answer": answer, "links": []})))["answer"]
+        for code in ("I can't create code, but define it like this:\n\ndef reverse_string(s):\n    return s[::-1]",
+                     "Sure:\\n\\ndef f(s):\\n    return s", "```python\nprint('hi')\n```", "Use this:\nimport os",
+                     "function reverse(s) { return s; }", "const r = s => s.split('');", "public static String rev(String s) {}",
+                     "SELECT name FROM vendors", "<script>alert(1)</script>"):
+            self.assertEqual(shown(code), og.CODE_REFUSAL["answer"], code)
+        for text in ("The import from Azure took an hour.", "Claude wrote the code and one person tested it.",
+                     "Define the function of each agent first (see the checklist).", "Costs run from $5 -> $10 a month.",
+                     "Select a model from the list.", "Let the calculator do it: ROI = (value - cost) / cost."):
+            self.assertEqual(shown(text), text)
+
     def test_links_to_pages_that_do_not_exist_are_removed(self):
         site = "https://applied-ai-center.com"
         g = og.OutputGuard("rules", pages=og.known_pages(f"URL: {site}/insights/a/\nsee {site}/contact.html. And ({site}/)"))

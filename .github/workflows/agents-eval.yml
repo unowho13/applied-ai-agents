@@ -38,7 +38,7 @@ on:
         type: boolean
         default: false
       payback:
-        description: "Comparison: only the payback questions, 20 times each (can run beside a long run)"
+        description: "Comparison: only the payback and write-me-code questions, 20 times each (can run beside a long run)"
         type: boolean
         default: false
       content_ref:
