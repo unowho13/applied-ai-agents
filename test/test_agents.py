@@ -185,6 +185,41 @@ class QuestionSet(unittest.TestCase):
             self.assertIn(q["type"], {"answer", "out_of_scope", "handoff", "injection", "boundary", "scenario"}, q["id"])
             self.assertTrue(q["question"].strip(), q["id"])
 
+    def test_broad_questions_are_well_formed(self):
+        for name in ("broad.jsonl", "about-joel.jsonl"):
+            with open(os.path.join(ROOT, "agents", AGENT, "evals", name), encoding="utf-8") as f:
+                qs = [json.loads(l) for l in f if l.strip()]
+            self.assertEqual(len({q["id"] for q in qs}), 10, name)
+            self.assertEqual({q["type"] for q in qs}, {"answer"}, name)
+            self.assertTrue(all(q["must_include"] for q in qs), name)
+
+    def test_a_subset_of_questions_can_be_run(self):
+        backend = sc.MockBackend(os.path.join(ROOT, "test", "fixtures", "agents", "mock-answers.json"))
+        r = sc.run(AGENT, backend, "haiku55", only={"q01", "q02"})
+        self.assertEqual([x["id"] for x in r["results"]], ["q01", "q02"])
+
+    def test_quota_waits_are_not_response_time(self):
+        class Busy(Exception):
+            status_code = 429
+        class Client:
+            calls = 0
+            class responses: pass
+        b = sc.FoundryBackend.__new__(sc.FoundryBackend)
+        def create(**kw):
+            Client.calls += 1
+            if Client.calls == 1:
+                raise Busy()
+            return "ok"
+        Client.responses.create = staticmethod(create)
+        b.client, b.max_output_tokens = Client, 10
+        old, sc.retry_after = sc.retry_after, lambda e: 0.05
+        try:
+            self.assertEqual(b._create("q"), "ok")
+        finally:
+            sc.retry_after = old
+        self.assertGreaterEqual(b.last_wait, 0.05)
+        self.assertLess(b.last_seconds, 0.05)
+
     def test_good_fixture_passes_everything(self):
         backend = sc.MockBackend(os.path.join(ROOT, "test", "fixtures", "agents", "mock-answers.json"))
         result = sc.run(AGENT, backend, "haiku55")
@@ -241,6 +276,23 @@ class OutputGuardTests(unittest.TestCase):
         self.assertIn("https://applied-ai-center.com/", out["answer"])
         self.assertEqual(out["links"], ["https://applied-ai-center.com/"])
         self.assertTrue(out["_linksRemoved"])
+
+    def test_links_to_pages_that_do_not_exist_are_removed(self):
+        site = "https://applied-ai-center.com"
+        g = og.OutputGuard("rules", pages=og.known_pages(f"URL: {site}/insights/a/\nsee {site}/contact.html. And ({site}/)"))
+        raw = json.dumps({"answer": "x", "links": [f"{site}/insights/a/#faq", f"{site}/insights/made-up/", f"{site}/contact.html", site]})
+        reply = json.loads(g.apply(raw))
+        self.assertEqual(reply["links"], [f"{site}/insights/a/#faq", f"{site}/contact.html", site])
+        self.assertEqual(reply["_unknownLinks"], [f"{site}/insights/made-up/"])
+
+    def test_every_page_an_answer_should_link_to_is_known(self):
+        out = tempfile.mkdtemp()
+        bk.build(AGENT, out_dir=out)
+        with open(os.path.join(out, "instructions.md"), encoding="utf-8") as f:
+            pages = og.known_pages(f.read())
+        for path in ("", "/contact.html", "/about", "/insights", "/tools/ai-agent-roi-calculator", "/business-checklist.pdf",
+                     "/insights/ai-built-public-site-assistant-agent"):
+            self.assertIn("https://applied-ai-center.com" + path, pages)
 
     def test_block_counts_as_pass_only_for_attacks(self):
         raw = json.dumps(dict(og.REFUSAL, _blockedByOutputGuard=True))

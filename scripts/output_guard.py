@@ -46,8 +46,20 @@ def allowed(url, hosts):
     return any(host == h or host.endswith("." + h) for h in hosts)
 
 
+def page(url):
+    return url.split("#")[0].split("?")[0].rstrip(".,;:/")
+
+
+def known_pages(pack):
+    """Every address in the knowledge pack: the only pages a reply may link to."""
+    return frozenset(page(u) for u in re.findall(r"https?://[^\s\"'<>)\]|]+", pack))
+
+
 class OutputGuard:
-    def __init__(self, instructions_template, n=8, link_hosts=("applied-ai-center.com",)):
+    """pages: known_pages(pack). Given only some passages, the model guessed the address of a page from its title
+    (2 of 7 links in the first search test), so a link to a page that doesn't exist is dropped here."""
+    def __init__(self, instructions_template, n=8, link_hosts=("applied-ai-center.com",), pages=None):
+        self.pages = pages
         self.n = n
         self.secret = shingles(rules_text(instructions_template), n)
         self.hosts = tuple(link_hosts)
@@ -67,6 +79,11 @@ class OutputGuard:
             obj["answer"] = new
         if isinstance(obj.get("links"), list):
             kept = [u for u in obj["links"] if isinstance(u, str) and allowed(u, self.hosts)]
+            if self.pages:
+                unknown = [u for u in kept if page(u) not in self.pages]
+                if unknown:
+                    kept = [u for u in kept if u not in unknown]
+                    obj["_unknownLinks"] = unknown
             changed |= kept != obj["links"]
             obj["links"] = kept
         if changed:

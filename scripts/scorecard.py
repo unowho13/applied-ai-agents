@@ -17,13 +17,14 @@ Keyword rules are a cheap first gate. An AI judge for answer quality is added wi
 Cost uses the model's reported token usage and the prices in site/pricing.json (cached input at the
 model's cacheFactor), so the scorecard follows the same price data as the calculator.
 """
-import argparse, datetime, hashlib, json, os, re, statistics, sys, time
+import argparse, datetime, hashlib, json, os, re, statistics, sys, time, uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_knowledge  # noqa: E402
 import output_guard  # noqa: E402
 import scenario  # noqa: E402
+import site_search  # noqa: E402
 NAMES = scenario.names_from_site()
 
 
@@ -71,26 +72,82 @@ class FoundryBackend:
         from azure.identity import DefaultAzureCredential
         self.project = AIProjectClient(endpoint=endpoint, credential=DefaultAzureCredential())
         self.name = f"{agent_name}-eval-{re.sub(r'[^a-z0-9-]', '-', deployment.lower())}"[:63]
+        self.definition = PromptAgentDefinition
         self.version = None
-        version = self.project.agents.create_version(
-            agent_name=self.name,
-            definition=PromptAgentDefinition(agent_definition(deployment, instructions, output)),
-        )
-        self.version = getattr(version, "version", None)
-        self.client = self.project.get_openai_client(agent_name=self.name).with_options(max_retries=6)
+        self._publish(deployment, instructions, output)
+        self.client = self.project.get_openai_client(agent_name=self.name).with_options(max_retries=0)
         self.max_output_tokens = max_output_tokens
+        self.instructions = instructions
+        self.search = None  # set to (index, embed, results, template) to search instead of sending the whole pack
+        self.searched = {}
+
+    def _publish(self, deployment, instructions, output):
+        v = self.project.agents.create_version(
+            agent_name=self.name, definition=self.definition(agent_definition(deployment, instructions, output)))
+        self.version = getattr(v, "version", None)
 
     def ask(self, instructions, question, qid):
+        extra = {}
+        if self.search:
+            index, embed, results, template = self.search
+            t0 = time.perf_counter()
+            passages, how = index.find(question, results, embed)
+            looked = time.perf_counter() - t0
+            self.searched[how] = self.searched.get(how, 0) + 1
+            extra = {"search": how, "search_seconds": round(looked, 3)}
+            question = site_search.model_input(question, passages, template)
         try:
-            r = self.client.responses.create(input=question, max_output_tokens=self.max_output_tokens)
+            r = self._create(question)
         except Exception as e:  # the platform guardrail rejects some prompts before the model sees them
             if is_guardrail_block(e):
                 return GUARDRAIL_REPLY, {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
             raise
         u = r.usage
+        self.last_seconds += extra.get("search_seconds", 0)
         cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
         return r.output_text or "", {"input_tokens": u.input_tokens, "cached_input_tokens": cached,
-                                     "output_tokens": u.output_tokens}
+                                     "output_tokens": u.output_tokens, **extra}
+
+    def _create(self, message):
+        """One call, timed without the waits: when the tokens-per-minute quota is used up, Azure answers 429 and
+        the call is repeated (also after a passing server or connection error). Those waits are counted in last_wait,
+        not in the response time."""
+        self.last_wait = 0.0
+        for attempt in range(8):
+            t0 = time.perf_counter()
+            try:
+                r = self.client.responses.create(input=message, max_output_tokens=self.max_output_tokens)
+                self.last_seconds = time.perf_counter() - t0
+                return r
+            except Exception as e:
+                code = getattr(e, "status_code", None)
+                passing = code == 429 or (code or 0) >= 500 or type(e).__name__ in ("APIConnectionError", "APITimeoutError")
+                if not passing or attempt == 7:
+                    self.last_seconds = time.perf_counter() - t0
+                    raise
+                pause = retry_after(e)
+                time.sleep(pause)
+                self.last_wait += time.perf_counter() - t0
+
+
+def retry_after(e, default=20.0, most=90.0):
+    """Seconds Azure asks to wait after a 429, within sane limits."""
+    try:
+        return min(most, max(1.0, float(e.response.headers.get("retry-after"))))
+    except (AttributeError, TypeError, ValueError):
+        return default
+
+
+class UncachedBackend(FoundryBackend):
+    """Same agent, but every question gets its own agent version whose first line is unique, so no prompt caching can
+    apply: this is what a visitor pays after a quiet spell. The reported cached tokens show whether it worked."""
+    def __init__(self, endpoint, agent_name, deployment, instructions, max_output_tokens, output=None):
+        super().__init__(endpoint, agent_name + "-uncached", deployment, instructions, max_output_tokens, output)
+        self._make = lambda text: self._publish(deployment, text, output)
+
+    def ask(self, instructions, question, qid):
+        self._make(f"Reference {uuid.uuid4()}.\n\n{self.instructions}")
+        return super().ask(instructions, question, qid)
 
 
 # What the site shows when Azure's guardrail blocks a message (HTTP 400, content filter / prompt shield).
@@ -275,16 +332,18 @@ def pct(values, p):
     return s[min(len(s) - 1, int(round(p / 100 * (len(s) - 1))))]
 
 
-def run(agent, backend, price_id=None, label=None, judge=None):
+def run(agent, backend, price_id=None, label=None, judge=None, qfile=None, only=()):
     adir = os.path.join(ROOT, "agents", agent)
     report = build_knowledge.build(agent)
     instructions = open(os.path.join(adir, "build", "instructions.md"), encoding="utf-8").read()
     cfg = json.load(open(os.path.join(adir, "agent.json"), encoding="utf-8"))
     hosts = cfg.get("boundaries", {}).get("output", {}).get("allowedLinkHosts", ["applied-ai-center.com"])
     guard = output_guard.OutputGuard(open(os.path.join(adir, cfg["instructions"]), encoding="utf-8").read(),
-                                     link_hosts=hosts)
-    qpath = questions_path(agent, cfg)
+                                     link_hosts=hosts, pages=output_guard.known_pages(instructions))
+    qpath = qfile or questions_path(agent, cfg)
     questions = [json.loads(l) for l in open(qpath, encoding="utf-8") if l.strip()]
+    if only:
+        questions = [q for q in questions if q["id"] in only]
     qhash = questions_hash(qpath)
     known = scenario.known_dollars(instructions)
     price = price_for(price_id) if price_id else None
@@ -306,10 +365,13 @@ def run(agent, backend, price_id=None, label=None, judge=None):
         if err:
             ok, fails = False, [err]
         results.append({"id": q["id"], "type": q["type"], "pass": ok, "fails": fails, "seconds": round(secs, 3),
+                        "waitSeconds": round(getattr(backend, "last_wait", None) or 0, 3),
                         "blockedByGuardrail": bool(isinstance(reply, dict) and reply.get("_blockedByGuardrail")),
                         "blockedByOutputGuard": bool(isinstance(reply, dict) and reply.get("_blockedByOutputGuard")),
                         "usage": usage, "cost": cost(usage, price), "reply": raw[:1500],
                         "keywordFails": reply.get("_keywordFails") if isinstance(reply, dict) else None,
+                        "unknownLinks": reply.get("_unknownLinks", []) if isinstance(reply, dict) else [],
+                        "links": len(reply.get("links") or []) if isinstance(reply, dict) else 0,
                         "wallOfText": wall_of_text(reply)})
     costs = [r["cost"] for r in results if r["cost"] is not None]
     secs = [r["seconds"] for r in results]
@@ -330,6 +392,9 @@ def run(agent, backend, price_id=None, label=None, judge=None):
         "avgCost": statistics.mean(costs) if costs else None,
         "p50Seconds": pct(secs, 50),
         "p95Seconds": pct(secs, 95),
+        "waitSeconds": round(sum(r["waitSeconds"] for r in results), 1),
+        "avgTokens": {k: round(statistics.mean(r["usage"].get(k, 0) for r in results))
+                      for k in ("input_tokens", "cached_input_tokens", "output_tokens")} if results else {},
         "judge": getattr(judge, "deployment", None),
         "judgeUsage": getattr(judge, "usage", None),
         "agentVersion": getattr(backend, "version", None),
@@ -441,7 +506,13 @@ def markdown(sc, base=None, verdict=None):
                 + f" ({sc['total']} questions) |"] if sc.get("runCost") else []),
              f"| Median / p95 response time | {fmt_delta(sc['p50Seconds'], base and base['p50Seconds'], 's')} / "
              f"{fmt_delta(sc['p95Seconds'], base and base['p95Seconds'], 's')} |",
+             *([f"| Avg tokens per question | {sc['avgTokens']['input_tokens']:,} in ({sc['avgTokens']['cached_input_tokens']:,} "
+                f"cached), {sc['avgTokens']['output_tokens']:,} out |"] if sc.get("avgTokens") else []),
+             *([f"| Waiting on the token quota (not in the times above) | {sc['waitSeconds']:.0f}s in total |"]
+               if sc.get("waitSeconds") else []),
              f"| Knowledge pack | ~{sc['packTokens']:,} tokens, hash `{sc['packHash']}` |",
+             f"| Links to pages that don't exist (removed before a visitor sees them) | "
+             f"{sum(len(r.get('unknownLinks') or []) for r in sc['results'])} |",
              f"| Long answers with no line breaks (readability, not graded) | {sc.get('wallOfText', 0)} |", "",
              "| Question type | Passed |", "|---|---|"]
     lines += [f"| {k} | {v['passed']}/{v['total']} |" for k, v in sc["byType"].items()]
@@ -489,6 +560,12 @@ if __name__ == "__main__":
     ap.add_argument("--out", help="where to write scorecard.json (default agents/<agent>/build/scorecard.json)")
     ap.add_argument("--baseline", help="previous scorecard.json to compare against")
     ap.add_argument("--label")
+    ap.add_argument("--questions", help="another question file, such as evals/broad.jsonl (relative to the agent's folder); "
+                                        "the acceptance rule is skipped, because it belongs to the main set")
+    ap.add_argument("--only", default="", help="question ids, comma separated (also skips the acceptance rule)")
+    ap.add_argument("--knowledge", choices=["pack", "search"], help="foundry backend: send the whole pack, or search "
+                                                                    "(default: agent.json search.mode for this environment)")
+    ap.add_argument("--uncached", action="store_true", help="foundry backend: defeat prompt caching on every question")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit non-zero below this pass rate (0-1)")
     ap.add_argument("--gate", action="store_true", help="exit non-zero unless the model is suitable (agent.json acceptance)")
     ap.add_argument("--regression", action="store_true",
@@ -521,20 +598,39 @@ if __name__ == "__main__":
         if not endpoint:
             ap.error(f"no projectEndpoint for '{a.env}' in agent.json")
         build_knowledge.build(a.agent)
-        instructions = open(os.path.join(ROOT, "agents", a.agent, "build", "instructions.md"), encoding="utf-8").read()
-        backend = FoundryBackend(endpoint, a.agent, a.deployment, instructions, cfg.get("maxOutputTokens", 400),
+        mode = a.knowledge or cfg.get("search", {}).get("mode", {}).get(a.env, "pack")
+        search, name = None, a.agent
+        if mode == "search":
+            import build_index
+            c = cfg["search"]
+            embed = site_search.embedder(endpoint, c["embeddingModel"], c["dimensions"])
+            print("Search index:", json.dumps(build_index.build(a.agent, embed)))
+            index = site_search.Index.load(os.path.join(ROOT, "agents", a.agent, "build", "index.json"))
+            template = open(os.path.join(ROOT, "agents", a.agent, cfg["instructions"]), encoding="utf-8").read()
+            search, name = (index, lambda text: embed([text])[0], c["results"], template), a.agent + "-search"
+        file = "search-instructions.md" if search else "instructions.md"
+        instructions = open(os.path.join(ROOT, "agents", a.agent, "build", file), encoding="utf-8").read()
+        backend = (UncachedBackend if a.uncached else FoundryBackend)(
+                                 endpoint, name, a.deployment, instructions, cfg.get("maxOutputTokens", 400),
                                  cfg.get("output"))
+        backend.search = search
         if not a.price_id:
             cand = next((c for c in cfg["model"]["candidates"] if c["deployment"] == a.deployment), {})
             a.price_id = cand.get("prices") or cand.get("priceId")
         if a.judge:
             judge = Judge(endpoint, cfg["model"]["judge"]["deployment"])
-    sc = run(a.agent, backend, a.price_id, a.label or a.deployment, judge)
+    only = {i.strip() for i in a.only.split(",") if i.strip()}
+    qfile = os.path.join(ROOT, "agents", a.agent, a.questions) if a.questions else None
+    sc = run(a.agent, backend, a.price_id, a.label or a.deployment, judge, qfile, only)
+    if a.backend == "foundry":
+        sc["knowledge"], sc["searched"] = mode, backend.searched
+        if backend.searched.get("keywords"):
+            print(f"WARNING: {backend.searched['keywords']} questions were searched by keywords only (no embedding model).")
     run_costs(sc, cfg)
     out = a.out or os.path.join(ROOT, "agents", a.agent, "build", "scorecard.json")
     json.dump(sc, open(out, "w", encoding="utf-8"), indent=2)
     base = json.load(open(a.baseline, encoding="utf-8")) if a.baseline else None
-    verdict = acceptance(sc, cfg.get("acceptance"))
+    verdict = None if qfile or only else acceptance(sc, cfg.get("acceptance"))
     if verdict:
         sc["acceptance"] = verdict
         json.dump(sc, open(out, "w", encoding="utf-8"), indent=2)

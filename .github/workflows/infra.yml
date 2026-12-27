@@ -20,6 +20,11 @@ on:
         type: choice
         options: [what-if, apply]
         default: what-if
+      stack:
+        description: main = the whole environment; search = only the embedding model (doesn't touch the Function app)
+        type: choice
+        options: [main, search]
+        default: main
 
 permissions:
   contents: read
@@ -36,6 +41,8 @@ jobs:
           az bicep build --file infra/main.bicep --stdout > /dev/null
           az bicep build-params --file infra/dev.bicepparam --stdout > /dev/null
           az bicep build-params --file infra/prod.bicepparam --stdout > /dev/null
+          az bicep build-params --file infra/search-dev.bicepparam --stdout > /dev/null
+          az bicep build-params --file infra/search-prod.bicepparam --stdout > /dev/null
           az bicep build --file infra/subscription/guardrails.bicep --stdout > /dev/null
           echo "Bicep compiles." >> "$GITHUB_STEP_SUMMARY"
 
@@ -62,6 +69,7 @@ jobs:
         env:
           ENV: ${{ inputs.env }}
           MODE: ${{ inputs.mode }}
+          STACK: ${{ inputs.stack }}
           RG: rg-agents-${{ inputs.env }}
           ADMIN: ${{ vars.ADMIN_OBJECT_ID }}
           DEPLOYER: ${{ vars.DEPLOY_PRINCIPAL_ID }}
@@ -76,8 +84,9 @@ jobs:
           ARGS=(--resource-group "$RG" --parameters "infra/$ENV.bicepparam"
                 --parameters adminObjectId="$ADMIN" deployPrincipalId="$DEPLOYER" foundryUserRoleId="$ROLE"
                 --parameters budgetEmails="$EMAILS_JSON")
+          if [ "$STACK" = "search" ]; then ARGS=(--resource-group "$RG" --parameters "infra/search-$ENV.bicepparam"); fi
           if [ "$MODE" = "apply" ]; then
-            az deployment group create --name "infra-$ENV-${GITHUB_RUN_ID}" "${ARGS[@]}" \
+            az deployment group create --name "infra-$STACK-$ENV-${GITHUB_RUN_ID}" "${ARGS[@]}" \
               --query properties.outputs -o json | tee outputs.json
             echo "Applied. Outputs:" >> "$GITHUB_STEP_SUMMARY"
             sed 's/^/    /' outputs.json >> "$GITHUB_STEP_SUMMARY"
@@ -89,7 +98,7 @@ jobs:
       - name: Re-apply the app's own settings (a Bicep deploy replaces the settings list)
         # Prod too: without this, a prod apply leaves the chat endpoint without its settings until someone
         # redeploys (found 2026-12-13). The prod deploy still waits for approval in the agents-prod environment.
-        if: inputs.mode == 'apply'
+        if: inputs.mode == 'apply' && inputs.stack == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-chat.yml --ref "$GITHUB_REF_NAME" -f env="${{ inputs.env }}"

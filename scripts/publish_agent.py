@@ -24,14 +24,22 @@ if __name__ == "__main__":
     deployment = cfg["model"][a.env]
     if not endpoint or not deployment:
         raise SystemExit(f"agent.json has no projectEndpoint or model for '{a.env}'")
-    report = build_knowledge.build(a.agent)
-    if report.get("overBudget"):
-        raise SystemExit("knowledge pack is over budget")
-    instructions = open(os.path.join(ROOT, "agents", a.agent, "build", "instructions.md"), encoding="utf-8").read()
+    name = cfg["name"]
+    report = build_knowledge.build(a.agent)  # in search mode the pack is still built: it lists the prices answers may quote
+    if cfg.get("search", {}).get("mode", {}).get(a.env) == "search":
+        name = cfg["search"]["agentName"]
+        file, what = "search-instructions.md", "search"
+        if not os.path.exists(os.path.join(ROOT, "agents", a.agent, "build", "index.json")):
+            raise SystemExit("no search index: run scripts/build_index.py first")
+    else:
+        file, what = "instructions.md", f"pack {report['sha256']}"
+        if report.get("overBudget"):
+            raise SystemExit("knowledge pack is over budget")
+    instructions = open(os.path.join(ROOT, "agents", a.agent, "build", file), encoding="utf-8").read()
     from azure.ai.projects import AIProjectClient
     from azure.ai.projects.models import PromptAgentDefinition
     from azure.identity import DefaultAzureCredential
     project = AIProjectClient(endpoint=endpoint, credential=DefaultAzureCredential())
-    v = project.agents.create_version(agent_name=cfg["name"],
+    v = project.agents.create_version(agent_name=name,
                                       definition=PromptAgentDefinition(agent_definition(deployment, instructions, cfg.get("output"))))
-    print(f"Published {cfg['name']} version {getattr(v, 'version', '?')} on {deployment} (pack {report['sha256']})")
+    print(f"Published {name} version {getattr(v, 'version', '?')} on {deployment} ({what})")

@@ -12,7 +12,6 @@ on:
       - "scripts/**"
       - "!agents/site-qa-aws/**"  # the AWS agent and its scripts: site-qa-aws.yml
       - "!scripts/bedrock_answers.py"
-      - "!scripts/build_chunks.py"
       - ".github/workflows/deploy-chat.yml"
   workflow_dispatch:
     inputs:
@@ -76,7 +75,11 @@ jobs:
           cand = next(c for c in a["model"]["candidates"] if c["deployment"] == a["model"][env])
           p = cand["prices"]
           print("skip=false")
-          print(f"name={a['name']}")
+          search = a.get("search", {})
+          searching = search.get("mode", {}).get(env) == "search"
+          print(f"search={'true' if searching else 'false'}")
+          print(f"embedding={search.get('embeddingModel', '')}"); print(f"results={search.get('results', 12)}")
+          print(f"name={search['agentName'] if searching else a['name']}")
           print(f"app={dev['functionApp']}")
           print(f"rg={dev['resourceGroup']}")
           print(f"endpoint={dev['projectEndpoint']}")
@@ -106,18 +109,21 @@ jobs:
         if: steps.cfg.outputs.skip == 'false'
         run: |
           pip install --quiet "azure-ai-projects>=2.3.0" azure-identity
+          if [ "${{ steps.cfg.outputs.search }}" = "true" ]; then python3 scripts/build_index.py "$AGENT" --embed "$ENV"; fi
           python3 scripts/publish_agent.py "$AGENT" --env "$ENV" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Package the endpoint
         if: steps.cfg.outputs.skip == 'false'
         run: |
           mkdir -p dist
           cp endpoints/chat/function_app.py endpoints/chat/chat_core.py endpoints/chat/host.json endpoints/chat/requirements.txt dist/
-          cp scripts/output_guard.py scripts/scenario.py dist/
+          cp scripts/output_guard.py scripts/scenario.py scripts/site_search.py dist/
           python3 -c "import json,sys; sys.path.insert(0,'scripts'); import scenario; json.dump(scenario.names_from_site('site-src'), open('dist/names.json','w'))"
           test -s dist/names.json
           cp "agents/$AGENT/instructions.md" dist/instructions.md
           # The built instructions (with the knowledge pack): scenario answers may quote the model prices in it.
           cp "agents/$AGENT/build/instructions.md" dist/knowledge.md
+          # The search index ships with the endpoint, so the code and what it searches always match.
+          if [ "${{ steps.cfg.outputs.search }}" = "true" ]; then cp "agents/$AGENT/build/index.json" dist/index.json; fi
       - name: Deploy to Azure Functions
         if: steps.cfg.outputs.skip == 'false'
         uses: Azure/functions-action@v1
@@ -140,6 +146,7 @@ jobs:
             QUESTIONS_PER_CHAT="$(o perchat)" QUESTIONS_PER_IP_PER_DAY="$(o perip)" \
             MAX_QUESTION_CHARS="$(o maxchars)" MAX_BODY_BYTES="$(o maxbytes)" MAX_OUTPUT_TOKENS="$(o maxout)" \
             ALLOWED_LINK_HOSTS="$(o hosts)" \
+            SEARCH_REQUIRED="$(o search)" EMBEDDING_MODEL="$(o embedding)" SEARCH_RESULTS="$(o results)" \
             TURNSTILE_SECRET="@Microsoft.KeyVault(SecretUri=https://$(o kv).vault.azure.net/secrets/turnstile-secret/)"
           # The Functions host answers CORS preflight itself, so the site origins must be in the platform list.
           # Its wildcards did not match preview sites (2026-12-12), so an environment with a wildcard origin
