@@ -12,7 +12,8 @@ import os
 import re
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9.\-]{0,47}$")
-ACTIONS = {"qa", "rag", "agent", "doc", "extract", "vision", "image", "voice", "code"}
+ACTIONS = {"qa", "rag", "agent", "doc", "extract", "vision", "image", "voice", "code",
+           "transcribe", "computer", "research", "classify", "video"}
 MAX_ABS = 1e10
 
 ROI_CURRENT = ("monthlyAI", "monthlyCost", "monthlyValue", "build", "npv", "npvRisk", "roi", "paybackMonths",
