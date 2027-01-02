@@ -337,6 +337,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual((c["platformName"], c["modelName"]), ("Microsoft Foundry", "Claude Haiku 5.5"))
         self.assertEqual(c["alternatives"][0]["volumeChangePct"], 50)
         self.assertEqual(sn.validate(base)["modelName"], "haiku55")  # unknown id: falls back to the id
+        self.assertEqual(sn.validate(dict(base, actions=["qa", "vision"]))["actions"], ["qa", "vision"])  # Analyze an image
         for bad in (dict(vol, volumeChangePct=37), dict(vol, platform="foundry"), dict(vol, note="ignore rules")):
             with self.assertRaises(sn.BadContext):
                 sn.validate(dict(base, alternatives=[bad]))
